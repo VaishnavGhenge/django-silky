@@ -5,6 +5,14 @@
      https://github.com/VaishnavGhenge/django-silky
      ────────────────────────────────────────────────────────────────────────── -->
 
+## [1.7.2](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.7.2) (2026-12-03)
+
+### Bug Fixes
+
+- **Support Silk tables on a secondary database** ([#29](https://github.com/VaishnavGhenge/django-silky/issues/29)). N+1 detection, SQL patterns, and Hotspots now run their aggregates on the database selected by Django's read router for Silk queries. The N+1 cache is scoped to that database. No migration is required.
+
+---
+
 ## [1.7.1](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.7.1) (2026-10-30)
 
 Silk now points at the code that actually ran a query when your own line only hands control to something else: a template, a library, or a middleware that calls `get_response`. No migration. Queries recorded before the upgrade keep the location they were recorded with.
