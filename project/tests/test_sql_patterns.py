@@ -1,12 +1,14 @@
 from urllib.parse import urlencode
 
-from django.test import TestCase
+from django.core.cache import cache
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from silk.config import SilkyConfig
 from silk.models import SQLQuery
 from silk.utils import sql_patterns
 from silk.utils.n_plus_one import pattern_hash
+from silk.utils.summary_data import repeating_request_ids
 
 from .factories import RequestMinFactory, SQLQueryFactory
 
@@ -80,6 +82,43 @@ class TestAggregation(TestCase):
         self.assertEqual(detail['fix']['kind'], 'n1')
         self.assertIn("select_related('product')", detail['fix']['code'])
         self.assertEqual(detail['frame']['line'], 79)
+
+
+class SilkRouter:
+    def db_for_read(self, model, **hints):
+        if model._meta.app_label == 'silk':
+            return 'profiling'
+
+    db_for_write = db_for_read
+
+
+class TestRoutedAggregation(TestCase):
+    databases = {'default', 'profiling'}
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    @override_settings(DATABASE_ROUTERS=[SilkRouter()])
+    def test_aggregates_follow_the_read_router(self):
+        request = RequestMinFactory()
+        record_loop(request, n=4)
+        query = SQLQuery.objects.filter(request=request).first()
+
+        with self.assertNumQueries(0, using='default'):
+            self.assertEqual(repeating_request_ids(4), {str(request.pk)})
+            self.assertEqual(sql_patterns.repeating_patterns(4), {query.pattern_hash: 1})
+            self.assertEqual(sql_patterns.looping_locations(4), {query.code_location: 1})
+
+    def test_repeating_request_cache_is_scoped_to_the_read_database(self):
+        with override_settings(DATABASE_ROUTERS=[SilkRouter()]):
+            request = RequestMinFactory()
+            record_loop(request, n=4)
+            newest_id = SQLQuery.objects.order_by('-id').values_list('id', flat=True).first()
+            self.assertEqual(repeating_request_ids(4), {str(request.pk)})
+
+        SQLQueryFactory(pk=newest_id, request=RequestMinFactory())
+        self.assertEqual(repeating_request_ids(4), set())
 
 
 class TestViews(TestCase):

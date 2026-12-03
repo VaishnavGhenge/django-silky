@@ -8,7 +8,7 @@ import math
 import statistics
 
 from django.core.cache import cache
-from django.db import connection
+from django.db import connections
 
 from silk.utils.fmt import fmt_ms
 from silk.utils.prefs import N1_MIN
@@ -34,15 +34,18 @@ def repeating_request_ids(repeat_min=REPEAT_MIN):
     """Ids (as strings) of requests where some query pattern ran repeat_min or more times (likely N+1).
 
     The GROUP BY reads every recorded query, and the sidebar, Requests stats and
-    Summary all ask for it, so the result is cached briefly. The key carries the
-    newest query id, so newly recorded requests show up at once.
+    Summary all ask for it, so the result is cached briefly. The key includes
+    the database alias and newest query id.
     """
     from silk.models import SQLQuery
-    newest = SQLQuery.objects.order_by('-id').values_list('id', flat=True).first()
-    key = f'silky:n1ids:{repeat_min}:{newest}'
+    queries = SQLQuery.objects.order_by('-id')
+    alias = queries.db
+    newest = queries.using(alias).values_list('id', flat=True).first()
+    key = f'silky:n1ids:{alias}:{repeat_min}:{newest}'
     ids = cache.get(key)
     if ids is not None:
         return ids
+    connection = connections[alias]
     table = connection.ops.quote_name(SQLQuery._meta.db_table)
     sql = (f'SELECT DISTINCT request_id FROM {table} WHERE request_id IS NOT NULL '
            f'GROUP BY pattern_hash, request_id HAVING COUNT(*) >= %s')

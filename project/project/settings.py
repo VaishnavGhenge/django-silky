@@ -48,6 +48,11 @@ DATABASES = {
         "PORT": os.environ.get("DB_PORT", 5432),
         "ATOMIC_REQUESTS": True
     },
+    "profiling": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": ":memory:",
+        "TEST": {"DEPENDENCIES": []},
+    },
 }
 
 LANGUAGE_CODE = 'en-us'

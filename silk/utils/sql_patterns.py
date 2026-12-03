@@ -9,7 +9,7 @@ import re
 from collections import Counter
 
 import sqlparse
-from django.db import connection
+from django.db import connections
 from django.db.models import Avg, Count, Max, Min, Sum
 
 from silk.utils.insights import app_frame, repeat_kind, suggest_fix
@@ -42,6 +42,7 @@ def _queries():
 def repeating_patterns(repeat_min=REPEAT_MIN):
     """{pattern_hash: number of requests in which it ran repeat_min or more times}."""
     from silk.models import SQLQuery
+    connection = connections[SQLQuery.objects.db]
     table = connection.ops.quote_name(SQLQuery._meta.db_table)
     # Two-level GROUP BY so the database returns one row per pattern; the
     # (pattern_hash, request_id) index makes the inner grouping cheap.
@@ -61,6 +62,7 @@ def looping_locations(repeat_min=REPEAT_MIN):
     A line that runs several queries in one request sits in a loop: the usual N+1 shape.
     """
     from silk.models import SQLQuery
+    connection = connections[SQLQuery.objects.db]
     table = connection.ops.quote_name(SQLQuery._meta.db_table)
     sql = (
         f'SELECT t.code_location, COUNT(*) FROM ('
