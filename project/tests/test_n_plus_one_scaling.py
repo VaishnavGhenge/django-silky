@@ -4,7 +4,7 @@ from datetime import timedelta
 from unittest import mock
 
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -281,7 +281,9 @@ class TestRequestQueriesLoadOnlyWhatIsShown(TestCase):
         self.assertTrue(any('LIMIT 5' in s for s in listing), listing)
 
 
-class TestCacheFollowUps(TestCase):
+class TestClearDropsCache(TransactionTestCase):
+    """The clear view TRUNCATEs on PostgreSQL and MySQL, which a TestCase transaction cannot contain."""
+
     def test_clearing_the_database_drops_cached_aggregates(self):
         seed()
         with at(0):
@@ -289,6 +291,8 @@ class TestCacheFollowUps(TestCase):
             self.client.post(reverse('silk:cleardb'), {'clear_all': 'on'})
             self.assertEqual(repeating_request_ids(3), set())
 
+
+class TestCacheFollowUps(TestCase):
     def test_a_failing_cache_backend_still_returns_the_value(self):
         with mock.patch('silk.utils.aggregate_cache.cache.get', side_effect=ConnectionError), \
                 mock.patch('silk.utils.aggregate_cache.cache.set', side_effect=ConnectionError):
