@@ -265,7 +265,7 @@ SILKY_MAX_RECORDED_REQUESTS = 10_000
 SILKY_MAX_RECORDED_REQUESTS_CHECK_PERCENT = 10  # GC runs on 10 % of requests
 ```
 
-Garbage collection also deletes the `.prof` files of the requests it removes, through the configured profiler storage.
+Garbage collection also deletes the `.prof` files of the requests it removes, through the configured profiler storage, while `SILKY_PYTHON_PROFILER_BINARY` is on. Files written before you turned it off are left in place.
 
 #### Retention mode
 
@@ -297,7 +297,7 @@ python manage.py silk_clear_request_log
 
 ### Query analysis
 
-Silk runs `EXPLAIN` after each recorded `SELECT` and stores the plan with the query. Writes are never explained, failed queries are not explained, and inside a transaction the `EXPLAIN` runs in a savepoint so an error cannot abort your transaction. Each plan is one extra statement per recorded query; turn it off if you don't need plans:
+Silk runs `EXPLAIN` after each recorded `SELECT` and stores the plan with the query. Writes are never explained, failed queries are not explained, and inside a transaction the `EXPLAIN` runs in a savepoint so an error cannot abort your transaction. Each plan is one extra statement per recorded query, or three inside a transaction (SAVEPOINT, EXPLAIN, RELEASE); turn it off if you don't need plans:
 
 ```python
 SILKY_EXPLAIN_QUERIES = False  # default True

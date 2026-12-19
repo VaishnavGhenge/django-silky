@@ -301,6 +301,13 @@ class TestSilkErrorsStayInSilk(RecordingTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(DataCollector().request)
 
+    def test_error_after_the_request_row_leaves_no_orphan(self):
+        with patch.object(DataCollector, 'configure', side_effect=RuntimeError('profiler bug')), \
+                self.assertLogs('silk.middleware', logging.ERROR):
+            response = self.call(ok_view)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Request.objects.exists())
+
     def test_process_response_error(self):
         with patch.object(DataCollector, 'finalise', side_effect=OSError('disk full')), \
                 self.assertLogs('silk.middleware', logging.ERROR):
@@ -314,6 +321,13 @@ class TestSilkErrorsStayInSilk(RecordingTestCase):
         with self.assertRaisesMessage(ValueError, 'host bug'):
             self.call(view)
         self.assertIsNone(DataCollector().request)
+
+
+class TestDistinctQueries(TestCase):
+    def test_distinct_queries_after_a_decorated_call_is_empty(self):
+        profiler = silk_profile(name='plain')
+        profiler(lambda: 1)()
+        self.assertEqual(profiler.distinct_queries(), [])
 
 
 @silk_profile(name='task')

@@ -210,7 +210,10 @@ class silk_profile:
             return target
 
     def distinct_queries(self):
-        return [x for x in self._queries_after if x not in self._queries_before]
+        before, after = self._queries_before, self._queries_after
+        if before is None or after is None:
+            return []
+        return [x for x in after if x not in before]
 
 
 @silk_profile()

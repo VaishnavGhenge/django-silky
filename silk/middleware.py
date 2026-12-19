@@ -211,8 +211,12 @@ class SilkyMiddleware:
             if silky_config.SILKY_PYTHON_PROFILER_FUNC:
                 should_profile = silky_config.SILKY_PYTHON_PROFILER_FUNC(request)
 
-            request_model = RequestModelFactory(request).construct_request_model()
-            DataCollector().configure(request_model, should_profile=should_profile)
+            # A savepoint keeps a failed INSERT or GC DELETE from aborting a host
+            # transaction that is already open, and rolls back the row if
+            # anything after it fails.
+            with transaction.atomic(using=router.db_for_write(models.Request)):
+                request_model = RequestModelFactory(request).construct_request_model()
+                DataCollector().configure(request_model, should_profile=should_profile)
         except Exception:
             Logger.exception('Silk could not start recording %s', request.path)
             DataCollector().clear()
