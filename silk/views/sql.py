@@ -4,6 +4,7 @@ from django.views.generic import View
 
 from silk.auth import login_possibly_required, permissions_possibly_required
 from silk.models import Profile, Request, SQLQuery
+from silk.utils import prefs
 from silk.utils.n_plus_one import detect_n_plus_one_in_db
 from silk.utils.pagination import _page
 
@@ -46,7 +47,7 @@ class SQLView(View):
         if request_id:
             silk_request = get_object_or_404(Request, id=request_id)
             queries = SQLQuery.objects.filter(request=silk_request)
-            n_plus_one = detect_n_plus_one_in_db(queries)
+            n_plus_one = detect_n_plus_one_in_db(queries, prefs.thresholds(request)['n1_min'])
             page = _page(request, queries.defer('traceback', 'analysis').order_by('-start_time'), per_page)
             page.object_list = list(page.object_list)
             for q in page.object_list:

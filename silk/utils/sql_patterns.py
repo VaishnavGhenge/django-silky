@@ -58,7 +58,8 @@ def _repeat_counts(column, repeat_min, queries=None):
     )
     connection = connections[inner.db]
     col = connection.ops.quote_name(column)
-    sql, params = inner.query.sql_with_params()
+    # sql_with_params() compiles for the default alias; Silk may live elsewhere.
+    sql, params = inner.query.get_compiler(using=inner.db).as_sql()
     with connection.cursor() as cursor:
         cursor.execute(f'SELECT t.{col}, COUNT(*) FROM ({sql}) t GROUP BY t.{col}', params)
         return dict(cursor.fetchall())

@@ -75,7 +75,7 @@ def detect_n_plus_one_in_db(queries, threshold=3):
     """
     from django.db.models import Count, Min, Sum
 
-    queries = queries.order_by()
+    queries = queries.exclude(pattern_hash='').order_by()
     rows = list(
         queries.values('pattern_hash')
         .annotate(count=Count('pk'), total=Sum('time_taken'), first=Min('pk'))

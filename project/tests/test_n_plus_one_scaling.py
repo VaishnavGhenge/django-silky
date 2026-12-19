@@ -12,6 +12,7 @@ from django.utils import timezone
 from silk.models import Request, SQLQuery
 from silk.request_filters import NPlusOneFilter
 from silk.utils import aggregate_cache, quick_views, sql_patterns
+from silk.utils.aggregation import n_plus_one_request_ids
 from silk.utils.insights import request_insights
 from silk.utils.n_plus_one import (
     detect_n_plus_one,
@@ -278,3 +279,34 @@ class TestRequestQueriesLoadOnlyWhatIsShown(TestCase):
         self.assertEqual([s for s in sqls if '"silk_sqlquery"."traceback"' in s], [])
         listing = [s for s in sqls if '"silk_sqlquery"."query"' in s and 'LIMIT' in s]
         self.assertTrue(any('LIMIT 5' in s for s in listing), listing)
+
+
+class TestCacheFollowUps(TestCase):
+    def test_clearing_the_database_drops_cached_aggregates(self):
+        seed()
+        with at(0):
+            self.assertTrue(repeating_request_ids(3))
+            self.client.post(reverse('silk:cleardb'), {'clear_all': 'on'})
+            self.assertEqual(repeating_request_ids(3), set())
+
+    def test_a_failing_cache_backend_still_returns_the_value(self):
+        with mock.patch('silk.utils.aggregate_cache.cache.get', side_effect=ConnectionError), \
+                mock.patch('silk.utils.aggregate_cache.cache.set', side_effect=ConnectionError):
+            self.assertEqual(aggregate_cache.cached('x', (), lambda: {'a'}), {'a'})
+
+    def test_rows_without_a_pattern_hash_are_not_one_shape(self):
+        req = RequestMinFactory(start_time=timezone.now(), time_taken=50)
+        record(req, [lookup(f'shop_t{i}', i) for i in range(4)])
+        SQLQuery.objects.filter(request=req).update(pattern_hash='')
+        self.assertEqual(set(n_plus_one_request_ids(3)), set())
+        self.assertFalse(detect_n_plus_one_in_db(SQLQuery.objects.filter(request=req)).groups)
+
+
+class TestSqlTabThreshold(TestCase):
+    def test_sql_tab_follows_the_n1_threshold_cookie(self):
+        req = RequestMinFactory(start_time=timezone.now(), time_taken=50, num_sql_queries=4)
+        record(req, [lookup('shop_item', i) for i in range(4)])
+        url = reverse('silk:request_sql', args=[req.pk])
+        self.assertTrue(self.client.get(url).context['n_plus_one'].groups)
+        self.client.cookies['silky-n1-min'] = '5'
+        self.assertFalse(self.client.get(url).context['n_plus_one'].groups)

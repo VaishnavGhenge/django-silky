@@ -156,7 +156,7 @@ class RequestsView(View):
         def pct(p):
             return times[min(timed - 1, int(p * timed))] if timed else None
         errors = qs.filter(response__status_code__gte=500).count()
-        sql, params = qs.query.sql_with_params()
+        sql, params = qs.query.get_compiler(using=qs.db).as_sql()
         n1 = aggregate_cache.cached('n1count', (n1_min, sql, params),
                                     lambda: qs.filter(n_plus_one_q(n1_min)).count())
         return {

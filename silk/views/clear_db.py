@@ -9,7 +9,7 @@ from django.views.generic import View
 from silk.auth import login_possibly_required, permissions_possibly_required
 from silk.config import SilkyConfig
 from silk.models import Profile, Request, Response, SQLQuery
-from silk.utils import prefs
+from silk.utils import aggregate_cache, prefs
 from silk.utils.data_deletion import delete_model
 from silk.utils.insights import app_frame
 
@@ -117,6 +117,7 @@ class ClearDBView(View):
             before = Request.objects.count()
             Request.garbage_collect(force=True)
             removed = before - Request.objects.count()
+            aggregate_cache.invalidate()
             msg = f'Garbage collection removed {removed} request{"s" if removed != 1 else ""}.'
             return render(request, 'silk/clear_db.html', context=self._context(request, msg=msg))
         cleared = []
@@ -157,5 +158,7 @@ class ClearDBView(View):
                             os.remove(path)
                     cleared.append('profiler files')
 
+        if cleared:
+            aggregate_cache.invalidate()
         msg = 'Cleared data for: {}'.format(', '.join(cleared)) if cleared else None
         return render(request, 'silk/clear_db.html', context=self._context(request, msg=msg))

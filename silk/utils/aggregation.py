@@ -70,7 +70,8 @@ def n_plus_one_request_ids(repeat_min, request_ids=None):
     """
     from silk.models import SQLQuery
 
-    queries = SQLQuery.objects.filter(request__isnull=False).order_by()
+    # Rows from older writers have no pattern_hash; they must not group as one shape.
+    queries = SQLQuery.objects.filter(request__isnull=False).exclude(pattern_hash='').order_by()
     if request_ids is not None:
         queries = queries.filter(request_id__in=request_ids)
     return (
