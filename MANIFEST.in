@@ -21,5 +21,4 @@ prune scripts
 prune scss
 exclude .coveragerc .gitignore .pre-commit-config.yaml
 exclude CLAUDE.md CODE_OF_CONDUCT.md CONTRIBUTING.md
-exclude migrate_to_silky.py package.json pytest.ini release.py tox.ini
-exclude silk.sublime-project web.psd
+exclude migrate_to_silky.py package.json pytest.ini tox.ini

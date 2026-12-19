@@ -53,7 +53,7 @@ jobs:
         include:
           - python-version: '3.15'
             django-version: '6.1'
-            experimental: true
+            experimental: false
 
     steps:
       - uses: actions/checkout@v7
