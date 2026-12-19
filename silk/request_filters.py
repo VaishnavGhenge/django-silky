@@ -5,18 +5,18 @@ import json
 import logging
 from datetime import datetime, timedelta
 
+from django.db.models import Q
+from django.utils import timezone
+
+from silk.templatetags.silk_filters import _silk_date_time
+from silk.utils.aggregation import db_time_expr, n_plus_one_q, num_queries_expr
+
 TIME_RANGE_PRESETS = {
     '1h': 3600,
     '6h': 21600,
     '24h': 86400,
     '7d': 604800,
 }
-
-from django.db.models import Q
-from django.utils import timezone
-
-from silk.templatetags.silk_filters import _silk_date_time
-from silk.utils.aggregation import db_time_expr, n_plus_one_q, num_queries_expr
 
 logger = logging.getLogger('silk.request_filters')
 
