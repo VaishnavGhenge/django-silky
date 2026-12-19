@@ -267,3 +267,37 @@ class TestFilterTypeLookup(TestCase):
                 'filter-c-typ': 'SecondsFilter', 'filter-c-value': '1'}
         filters = filters_from_data(data)
         self.assertEqual(list(filters), ['c'])
+
+
+class TestMissingProfileFile(TestCase):
+    """A .prof file can vanish from storage (cleanup, another host); its pages must not 500."""
+
+    def test_pages_for_a_request_whose_prof_file_is_gone(self):
+        req = Request.objects.create(path='/a', method='GET', prof_file='gone-from-storage.prof')
+        for name in ('request_profile_dot', 'request_profile_download', 'request_detail', 'request_profiling'):
+            with self.subTest(name):
+                resp = self.client.get(reverse(f'silk:{name}', args=[req.pk]))
+                self.assertLess(resp.status_code, 500, name)
+
+
+class TestFiltersMatchThePage(TestCase):
+    """A filter for the other page's model must be refused before it reaches the session."""
+
+    def test_request_filter_on_profiling_page(self):
+        url = reverse('silk:profiling')
+        resp = self.client.post(url, {'filter-x-typ': 'MethodFilter', 'filter-x-value': 'GET'})
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_profile_filter_on_requests_page(self):
+        url = reverse('silk:requests')
+        resp = self.client.post(url, {'filter-x-typ': 'FunctionNameFilter', 'filter-x-value': 'f'})
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_filters_the_ui_sends_still_save(self):
+        resp = self.client.post(reverse('silk:requests'), {
+            'filter-overalltime-typ': 'OverallTimeFilter', 'filter-overalltime-value': '100',
+            'filter-method-typ': 'MultiMethodFilter', 'filter-method-value': '["GET"]',
+        })
+        self.assertEqual(resp.status_code, 200)

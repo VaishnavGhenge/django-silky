@@ -210,7 +210,7 @@ class ProfilingView(View):
     def post(self, request):
         if 'clear_filters' in request.POST:
             filters_as_dict = {}
-        elif not filter_form_is_valid(request.POST):
+        elif not filter_form_is_valid(request.POST, Profile):
             return HttpResponseBadRequest('Unknown filter in the form')
         else:
             filters = filters_from_request(request)

@@ -40,7 +40,6 @@ POST_FIELDS = {
     'filter-status_code-typ': 'MultiStatusCodeFilter', 'filter-status_code-value': '["x"]',
     'filter-method-typ': 'MultiMethodFilter', 'filter-method-value': '{',
     'filter-numqueriesfilter-typ': 'NumQueriesFilter', 'filter-numqueriesfilter-value': 'zz',
-    'filter-bogus-typ': 'NoSuchFilter', 'filter-bogus-value': '1',
     'sort_criteria': '["x"]', 'show': 'abc', 'view_style': 'nope',
 }
 
@@ -127,6 +126,8 @@ class TestJunkParams(TestCase):
             url = reverse(f'silk:{name}')
             with self.subTest(url):
                 self.assertNot5xx(self.client.post(url, POST_FIELDS), url)
+                self.assertNot5xx(self.client.get(url), url)
+                self.assertNot5xx(self.client.post(url, {'filter-bogus-typ': 'NoSuchFilter', 'filter-bogus-value': '1'}), url)
                 self.assertNot5xx(self.client.get(url), url)
 
     def test_clear_db_with_junk(self):

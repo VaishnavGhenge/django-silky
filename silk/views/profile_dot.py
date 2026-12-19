@@ -8,7 +8,7 @@ from contextlib import closing, contextmanager
 # 3rd party
 from io import StringIO
 
-from django.http import HttpResponse, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.generic import View
@@ -76,6 +76,9 @@ class ProfileDotView(View):
             return HttpResponseBadRequest('cutoff must be a number')
         if not 0 <= cutoff <= 100:
             return HttpResponseBadRequest('cutoff must be between 0 and 100')
-        profile = _create_profile(silk_request.prof_file)
+        try:
+            profile = _create_profile(silk_request.prof_file)
+        except OSError:
+            raise Http404('Profile file is not available on this host')
         result = dict(dot=_create_dot(profile, cutoff))
         return HttpResponse(json.dumps(result).encode('utf-8'), content_type='application/json')

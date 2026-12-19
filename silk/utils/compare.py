@@ -148,7 +148,10 @@ def endpoints_with_history(q='', limit=200):
     pairs = {}
     for ep, rn, pk in latest:
         pairs.setdefault(ep, {})[rn] = pk
-    return [{'key': e['ep'], 'count': e['n'], 'a': pairs[e['ep']][2], 'b': pairs[e['ep']][1]} for e in eps]
+    # Collations that ignore case (MySQL's default) can group spellings that
+    # the dict keeps apart, leaving an endpoint without both rows.
+    return [{'key': e['ep'], 'count': e['n'], 'a': pairs[e['ep']][2], 'b': pairs[e['ep']][1]}
+            for e in eps if {1, 2} <= pairs.get(e['ep'], {}).keys()]
 
 
 # ── Two time ranges ───────────────────────────────────────────────

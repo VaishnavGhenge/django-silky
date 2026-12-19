@@ -79,8 +79,13 @@ def _clean_list_params(params, defaults):
     return {k: (v if k not in valid or valid[k](v) else defaults[k]) for k, v in params.items()}
 
 
-def filter_form_is_valid(post):
-    """True when every filled-in filter-<ident>-value has a filter-<ident>-typ naming a filter class."""
+def filter_form_is_valid(post, model):
+    """True when every filled-in filter names a filter class that applies to model's rows.
+
+    Filters are saved to the session before the page renders, so one that
+    cannot query model (a request filter on the profiling page) would break
+    the page until the session is cleared.
+    """
     raw = {}
     for key in post:
         parts = key.split('-')
@@ -89,11 +94,21 @@ def filter_form_is_valid(post):
                 return False
             raw.setdefault(parts[1], {})[parts[2]] = post[key]
     for f in raw.values():
-        if f.get('value', '').strip():
-            try:
-                filter_class_for(f.get('typ'))
-            except FilterValidationError:
-                return False
+        value = f.get('value', '')
+        if not value.strip():
+            continue
+        try:
+            filter_class = filter_class_for(f.get('typ'))
+        except FilterValidationError:
+            return False
+        try:
+            instance = filter_class(value)
+        except FilterValidationError:
+            continue
+        try:
+            instance.contribute_to_query_set(model.objects.all()).filter(instance)
+        except Exception:
+            return False
     return True
 
 
@@ -494,7 +509,7 @@ class RequestsView(View):
         # The sort/toolbar form only contains sort_criteria, show, view_style.
         is_filter_submit = any(k.startswith('filter-') for k in request.POST)
 
-        if is_filter_submit and not filter_form_is_valid(request.POST):
+        if is_filter_submit and not filter_form_is_valid(request.POST, Request):
             return HttpResponseBadRequest('Unknown filter in the form')
         if 'clear_filters' in request.POST:
             filters = {k: v for k, v in previous_session.items() if k in ['show', 'view_style']}
