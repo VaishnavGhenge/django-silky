@@ -4,6 +4,7 @@ import logging
 import re
 import sys
 import traceback
+from urllib.parse import unquote_plus
 from uuid import UUID
 
 from django.core.exceptions import RequestDataTooBig
@@ -52,10 +53,27 @@ def _parse_content_type(content_type):
 
 
 def _sensitive_key_pattern(extra_keys=()):
-    key_string = '|'.join([*SilkyConfig().SILKY_SENSITIVE_KEYS, *extra_keys])
-    if not key_string:
+    # An empty key would add an empty alternative that matches every name.
+    keys = [k for k in (*SilkyConfig().SILKY_SENSITIVE_KEYS, *extra_keys) if k]
+    if not keys:
         return None
-    return re.compile(key_string, re.I)
+    return re.compile('|'.join(keys), re.I)
+
+
+_QUERY_PAIR = re.compile(r'([?&;])([^=&;#]+)=([^&;#]*)')
+
+
+def _mask_url_query(value, pattern, substitute):
+    """value with sensitive query parameters masked, for headers that carry a URL (Referer, Location)."""
+    if not pattern or not isinstance(value, str) or '?' not in value:
+        return value
+    head, sep, query = value.partition('?')
+
+    def mask(match):
+        if pattern.search(unquote_plus(match.group(2))):
+            return f'{match.group(1)}{match.group(2)}={substitute}'
+        return match.group(0)
+    return head + _QUERY_PAIR.sub(mask, sep + query)
 
 
 class RequestModelFactory:
@@ -80,11 +98,14 @@ class RequestModelFactory:
             always_hidden.append('cookie')
         pattern = _sensitive_key_pattern(always_hidden)
 
+        query_pattern = _sensitive_key_pattern()
         headers = {}
         for k, v in self.request.headers.items():
             k = k.lower()
             if pattern.search(k):
                 v = RequestModelFactory.CLEANSED_SUBSTITUTE
+            else:
+                v = _mask_url_query(v, query_pattern, RequestModelFactory.CLEANSED_SUBSTITUTE)
             headers[k] = v
 
         return json.dumps(headers, cls=DefaultEncoder, ensure_ascii=SilkyConfig().SILKY_JSON_ENSURE_ASCII)
@@ -94,7 +115,7 @@ class RequestModelFactory:
         Mask credentials of potentially sensitive info before saving to db.
         """
         sensitive_keys = SilkyConfig().SILKY_SENSITIVE_KEYS
-        key_string = '|'.join(sensitive_keys)
+        key_string = '|'.join(k for k in sensitive_keys if k)
 
         def replace_pattern_values(obj):
             pattern = re.compile(key_string, re.I)
@@ -312,7 +333,15 @@ class ResponseModelFactory:
             % self.request.pk
         )
         b, content = self.body()
-        headers = dict(self.response.headers.items())
+        pattern = _sensitive_key_pattern()
+        substitute = RequestModelFactory.CLEANSED_SUBSTITUTE
+        headers = {}
+        for k, v in self.response.headers.items():
+            if pattern and pattern.search(k):
+                v = substitute
+            else:
+                v = _mask_url_query(v, pattern, substitute)
+            headers[k] = v
         silky_response = models.Response(
             request_id=self.request.id,
             status_code=self.response.status_code,

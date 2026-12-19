@@ -314,6 +314,27 @@ class MaskHeadersBySubstringTest(TestCase):
         self.assertEqual(headers['x-api-key'], 'visible')
 
 
+class MaskUrlValuedHeadersTest(TestCase):
+    def tearDown(self):
+        SilkyConfig().SILKY_SENSITIVE_KEYS = DEFAULT_SENSITIVE_KEYS
+
+    def _headers(self, **extra):
+        request = RequestFactory().get('/', **extra)
+        return json.loads(RequestModelFactory(request).encoded_headers())
+
+    def test_query_secrets_inside_a_referer_are_masked(self):
+        headers = self._headers(HTTP_REFERER='https://x.test/cb?access_token=SECRET1&page=2#top')
+        self.assertEqual(headers['referer'], f'https://x.test/cb?access_token={CLEANSED}&page=2#top')
+
+    def test_empty_key_does_not_mask_everything(self):
+        SilkyConfig().SILKY_SENSITIVE_KEYS = {'', 'token'}
+        headers = self._headers(HTTP_ACCEPT='text/html', HTTP_X_AUTH_TOKEN='t')
+        self.assertEqual(headers['accept'], 'text/html')
+        self.assertEqual(headers['x-auth-token'], CLEANSED)
+        body = RequestModelFactory(Mock())._mask_credentials('name=ann&token=t')
+        self.assertEqual(body, f'name=ann&token={CLEANSED}')
+
+
 class MaskQueryParamsTest(TestCase):
     def tearDown(self):
         SilkyConfig().SILKY_SENSITIVE_KEYS = DEFAULT_SENSITIVE_KEYS

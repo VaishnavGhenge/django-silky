@@ -4,7 +4,7 @@ from django.http import HttpResponse
 from django.test import TestCase
 
 from silk.collector import DataCollector
-from silk.model_factory import ResponseModelFactory
+from silk.model_factory import RequestModelFactory, ResponseModelFactory
 from silk.models import Request
 
 
@@ -36,3 +36,13 @@ class ResponseHeadersStorageTest(TestCase):
         self.assertEqual(headers['Content-Type'], 'text/plain; charset=utf-8')
         self.assertEqual(headers['X-One'], '1')
         self.assertEqual(headers['X-Empty'], '')
+
+    def test_sensitive_response_headers_are_masked(self):
+        response = HttpResponse('ok')
+        response['X-Auth-Token'] = 'RESPSECRET'
+        response['Location'] = 'https://bucket.test/f?X-Amz-Signature=SIG&v=1'
+        headers = self._stored_headers(response)
+        self.assertEqual(headers['X-Auth-Token'], RequestModelFactory.CLEANSED_SUBSTITUTE)
+        self.assertEqual(headers['Location'],
+                         f'https://bucket.test/f?X-Amz-Signature={RequestModelFactory.CLEANSED_SUBSTITUTE}&v=1')
+        self.assertEqual(headers['Content-Type'], 'text/html; charset=utf-8')
