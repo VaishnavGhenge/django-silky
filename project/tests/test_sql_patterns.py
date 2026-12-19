@@ -1,6 +1,8 @@
+from unittest import mock
 from urllib.parse import urlencode
 
 from django.core.cache import cache
+from django.db.models.sql.query import Query
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -109,6 +111,24 @@ class TestRoutedAggregation(TestCase):
             self.assertEqual(repeating_request_ids(4), {str(request.pk)})
             self.assertEqual(sql_patterns.repeating_patterns(4), {query.pattern_hash: 1})
             self.assertEqual(sql_patterns.looping_locations(4), {query.code_location: 1})
+
+    @override_settings(DATABASE_ROUTERS=[SilkRouter()])
+    def test_raw_aggregate_sql_is_compiled_for_the_silk_database(self):
+        """Compiling for 'default' breaks when it is a different backend or a dummy."""
+        request = RequestMinFactory()
+        record_loop(request, n=4)
+        real = Query.get_compiler
+        aliases = []
+
+        def spy(query, using=None, *args, **kwargs):
+            aliases.append(using)
+            return real(query, using, *args, **kwargs)
+
+        with mock.patch.object(Query, 'get_compiler', spy):
+            sql_patterns.repeating_patterns(4)
+            sql_patterns.looping_locations(4)
+        self.assertTrue(aliases)
+        self.assertNotIn('default', aliases)
 
     def test_repeating_request_cache_is_scoped_to_the_read_database(self):
         with override_settings(DATABASE_ROUTERS=[SilkRouter()]):
