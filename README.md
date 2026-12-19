@@ -265,6 +265,8 @@ SILKY_MAX_RECORDED_REQUESTS = 10_000
 SILKY_MAX_RECORDED_REQUESTS_CHECK_PERCENT = 10  # GC runs on 10 % of requests
 ```
 
+Garbage collection also deletes the `.prof` files of the requests it removes, through the configured profiler storage, while `SILKY_PYTHON_PROFILER_BINARY` is on. Files written before you turned it off are left in place.
+
 #### Retention mode
 
 By default Silk keeps the newest `SILKY_MAX_RECORDED_REQUESTS` rows (count-based).
@@ -295,12 +297,20 @@ python manage.py silk_clear_request_log
 
 ### Query analysis
 
+Silk runs `EXPLAIN` after each recorded `SELECT` and stores the plan with the query. Writes are never explained, failed queries are not explained, and inside a transaction the `EXPLAIN` runs in a savepoint so an error cannot abort your transaction. Each plan is one extra statement per recorded query, or three inside a transaction (SAVEPOINT, EXPLAIN, RELEASE); turn it off if you don't need plans:
+
+```python
+SILKY_EXPLAIN_QUERIES = False  # default True
+```
+
+To capture actual run times instead of estimates:
+
 ```python
 SILKY_ANALYZE_QUERIES = True
 SILKY_EXPLAIN_FLAGS = {'format': 'JSON', 'costs': True}
 ```
 
-> **Warning:** `EXPLAIN ANALYZE` on PostgreSQL actually executes the query, which may cause unintended side effects. Use with caution.
+> **Warning:** `EXPLAIN ANALYZE` on PostgreSQL actually executes the query a second time, so the query's cost is paid twice. Use with caution.
 
 ### Meta-profiling
 
@@ -314,6 +324,10 @@ SILKY_META = True  # shows how long Silk itself takes per request
 # Default set — case insensitive
 SILKY_SENSITIVE_KEYS = {'username', 'api', 'token', 'key', 'secret', 'password', 'signature'}
 ```
+
+Silk replaces a value with `********************` before storing it when its name contains any of these keys (case-insensitive substring match). This applies to request body fields (form and JSON), request and response header names, query-string parameter names, and query parameters inside URL-valued headers such as `Referer` and `Location`. So `X-Api-Key`, `X-CSRFToken`, `?access_token=` and `Referer: https://example.com/?token=...` are all masked. The `Authorization` header (and `Proxy-Authorization`) is always masked, and the `Cookie` header is masked while `SILKY_HIDE_COOKIES = True` (the default). SQL query text is stored as-is.
+
+Because the match is a substring, the default keys also mask some harmless names: `api` matches `capital` and `X-Api-Version`, and `key` matches `keyword`, `sort_key` and `Sec-WebSocket-Key`. Set `SILKY_SENSITIVE_KEYS` to a narrower set if that hides values you need.
 
 ### Custom profiler storage
 

@@ -8,10 +8,8 @@ from datetime import datetime, timedelta
 from django.db.models import Q
 from django.utils import timezone
 
-from silk.profiling.dynamic import _get_module
 from silk.templatetags.silk_filters import _silk_date_time
-from silk.utils.aggregation import db_time_expr, num_queries_expr
-from silk.utils.n_plus_one import fingerprint_query
+from silk.utils.aggregation import db_time_expr, n_plus_one_q, num_queries_expr
 
 TIME_RANGE_PRESETS = {
     '1h': 3600,
@@ -25,6 +23,18 @@ logger = logging.getLogger('silk.request_filters')
 
 class FilterValidationError(Exception):
     pass
+
+
+def filter_class_for(typ):
+    """The filter class named typ. Raises FilterValidationError for any other name.
+
+    typ comes from POST data or the session, so it must never resolve to an
+    arbitrary attribute of this module, such as an imported helper.
+    """
+    filter_class = globals().get(typ) if isinstance(typ, str) else None
+    if isinstance(filter_class, type) and issubclass(filter_class, BaseFilter) and filter_class is not BaseFilter:
+        return filter_class
+    raise FilterValidationError(f'Unknown filter type {typ!r}')
 
 
 class BaseFilter(Q):
@@ -45,8 +55,7 @@ class BaseFilter(Q):
 
     @staticmethod
     def from_dict(d):
-        typ = d['typ']
-        filter_class = globals()[typ]
+        filter_class = filter_class_for(d['typ'])
         val = d.get('value', None)
         return filter_class(val)
 
@@ -330,11 +339,10 @@ class MultiStatusCodeFilter(BaseFilter):
 
 
 class NPlusOneFilter(BaseFilter):
-    """Filter requests that have potential N+1 SQL query patterns (N+ identical queries).
+    """Requests in which one query shape ran repeat_min or more times (likely N+1).
 
-    All filtering is performed in contribute_to_query_set — the Q object itself is empty
-    so the subsequent .filter(self) is a no-op. This mirrors the batch N+1 detection
-    already used on the requests list page for badge display.
+    The Q itself is empty; contribute_to_query_set adds the shared definition
+    from silk.utils.aggregation as a subquery, so nothing is read into Python.
     """
 
     def __init__(self, value='1'):
@@ -352,24 +360,7 @@ class NPlusOneFilter(BaseFilter):
         return n if n >= 2 else N1_MIN
 
     def contribute_to_query_set(self, query_set):
-        from silk.models import SQLQuery  # local import avoids circular reference
-        request_ids = list(query_set.values_list('pk', flat=True))
-        if not request_ids:
-            return query_set
-        sql_rows = SQLQuery.objects.filter(
-            request_id__in=request_ids
-        ).values('request_id', 'query')
-        buckets = {}
-        for row in sql_rows:
-            rid = row['request_id']
-            fp = fingerprint_query(row['query'])
-            buckets.setdefault(rid, {}).setdefault(fp, 0)
-            buckets[rid][fp] += 1
-        n1_ids = [
-            rid for rid, fps in buckets.items()
-            if any(cnt >= self.repeat_min for cnt in fps.values())
-        ]
-        return query_set.filter(pk__in=n1_ids)
+        return query_set.filter(n_plus_one_q(self.repeat_min))
 
     def __str__(self):
         return 'Has N+1 queries'
@@ -382,7 +373,7 @@ def filters_from_request(request):
     raw_filters = {}
     for key in request.POST:
         splt = key.split('-')
-        if splt[0].startswith('filter'):
+        if splt[0].startswith('filter') and len(splt) >= 3:
             ident = splt[1]
             typ = splt[2]
             if ident not in raw_filters:
@@ -392,12 +383,9 @@ def filters_from_request(request):
     for ident, raw_filter in raw_filters.items():
         value = raw_filter.get('value', '')
         if value.strip():
-            typ = raw_filter['typ']
-            module = _get_module('silk.request_filters')
-            filter_class = getattr(module, typ)
+            typ = raw_filter.get('typ')
             try:
-                f = filter_class(value)
-                filters[ident] = f
+                filters[ident] = filter_class_for(typ)(value)
             except FilterValidationError:
                 logger.warning(f'Validation error when processing filter {typ}({value})')
     return filters
@@ -409,7 +397,7 @@ def filters_from_data(data):
     raw_filters = {}
     for key in data:
         splt = key.split('-')
-        if splt[0].startswith('filter'):
+        if splt[0].startswith('filter') and len(splt) >= 3:
             ident = splt[1]
             typ = splt[2]
             if ident not in raw_filters:
@@ -419,12 +407,9 @@ def filters_from_data(data):
     for ident, raw_filter in raw_filters.items():
         value = raw_filter.get('value', '')
         if value.strip():
-            typ = raw_filter['typ']
-            module = _get_module('silk.request_filters')
-            filter_class = getattr(module, typ)
+            typ = raw_filter.get('typ')
             try:
-                f = filter_class(value)
-                filters[ident] = f
+                filters[ident] = filter_class_for(typ)(value)
             except FilterValidationError:
                 logger.warning(f'Validation error when processing filter {typ}({value})')
     return filters
