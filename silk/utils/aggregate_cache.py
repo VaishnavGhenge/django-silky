@@ -1,9 +1,11 @@
 """Short-lived cache for aggregates over the whole Silk tables.
 
-Keys hold the database alias Django's router reads Silk models from and the
-current time bucket, so a cached value is never older than BUCKET_SECONDS and
-a request recorded now shows up once the bucket turns over. Keying on table
-contents instead (the newest id, say) misses on every view under live traffic.
+Only aggregates that took SLOW_SECONDS or more to compute are stored, so on a
+small or development database every page shows what was just recorded. Big
+tables are where the cost is, and there a stored value is never older than
+BUCKET_SECONDS: keys hold the database alias Django's router reads Silk models
+from and the current time bucket. Keying on table contents instead (the newest
+id, say) misses on every view under live traffic.
 """
 import hashlib
 import logging
@@ -13,6 +15,7 @@ import time
 from django.core.cache import cache
 
 BUCKET_SECONDS = 30
+SLOW_SECONDS = 0.05
 MAX_BYTES = 900 * 1024  # memcached refuses items over 1 MB by default
 
 logger = logging.getLogger('silk.utils.aggregate_cache')
@@ -48,9 +51,10 @@ def invalidate():
 
 
 def cached(name, parts, compute):
-    """compute(), cached for the current time bucket unless it pickles to more than MAX_BYTES.
+    """compute(), cached for the current time bucket when it took SLOW_SECONDS or more.
 
-    A failing cache backend only costs the cache: the value is computed and returned.
+    Values that pickle to more than MAX_BYTES are not stored. A failing cache
+    backend only costs the cache: the value is computed and returned.
     """
     try:
         key = bucket_key(name, *parts)
@@ -59,7 +63,10 @@ def cached(name, parts, compute):
         logger.warning('Silk aggregate cache unavailable', exc_info=True)
         return compute()
     if value is None:
+        started = time.perf_counter()
         value = compute()
+        if time.perf_counter() - started < SLOW_SECONDS:
+            return value
         try:
             if len(pickle.dumps(value, pickle.HIGHEST_PROTOCOL)) <= MAX_BYTES:
                 cache.set(key, value, BUCKET_SECONDS)

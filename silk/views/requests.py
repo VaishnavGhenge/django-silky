@@ -200,22 +200,35 @@ class RequestsView(View):
         order = {m: i for i, m in enumerate(self.METHOD_ORDER)}
         return sorted(methods, key=lambda m: (order.get(m, len(order)), m))
 
-    def _stats(self, qs, n1_min):
-        """Headline numbers for the filtered set, computed in the database."""
+    def _stats(self, qs, n1_min, n1_filtered=False):
+        """Headline numbers for the filtered set, computed in the database.
+
+        With the N+1 filter on, every statement here repeats its GROUP BY
+        subquery, so the plain numbers come from one aggregate and the N+1
+        count is the count itself.
+        """
         qs = qs.order_by()
-        count = qs.count()
+        agg = qs.aggregate(
+            count=Count('pk'),
+            timed=Count('time_taken'),
+            errors=Count('pk', filter=Q(response__status_code__gte=500)),
+            avg_queries=Avg('num_sql_queries'),
+        )
+        count = agg['count']
         if not count:
             return {'count': 0}
-        agg = qs.aggregate(avg_ms=Avg('time_taken'), avg_queries=Avg('num_sql_queries'))
+        timed = agg['timed']
         times = qs.filter(time_taken__isnull=False).order_by('time_taken').values_list('time_taken', flat=True)
-        timed = times.count()
 
         def pct(p):
             return times[min(timed - 1, int(p * timed))] if timed else None
-        errors = qs.filter(response__status_code__gte=500).count()
-        sql, params = qs.query.get_compiler(using=qs.db).as_sql()
-        n1 = aggregate_cache.cached('n1count', (n1_min, sql, params),
-                                    lambda: qs.filter(n_plus_one_q(n1_min)).count())
+        errors = agg['errors']
+        if n1_filtered:
+            n1 = count
+        else:
+            sql, params = qs.query.get_compiler(using=qs.db).as_sql()
+            n1 = aggregate_cache.cached('n1count', (n1_min, sql, params),
+                                        lambda: qs.filter(n_plus_one_q(n1_min)).count())
         return {
             'n1': n1,
             'spark': self._spark(qs),
@@ -349,14 +362,20 @@ class RequestsView(View):
             sort_list=sort_list,
         )
 
-        stats = self._stats(qs, th['n1_min'])
+        n1_filtered = bool(raw_filters.get('nplusone', {}).get('value'))
+        stats = self._stats(qs, th['n1_min'], n1_filtered)
         # One query for the page: join the response (status code) and compute DB
         # time as a subquery, instead of two extra queries per row.
-        page_obj = get_page(request, qs.select_related('response').annotate(db_ms=db_time_expr(Request)), per_page)
+        page_obj = get_page(request, qs.select_related('response').annotate(db_ms=db_time_expr(Request)), per_page,
+                            count=stats['count'])
 
         page_request_ids = [r.pk for r in page_obj.object_list]
         has_n1_on_page = False
-        if page_request_ids:
+        if page_request_ids and n1_filtered:
+            for r in page_obj.object_list:
+                r.has_n1 = True
+            has_n1_on_page = True
+        elif page_request_ids:
             n1_request_ids = set(n_plus_one_request_ids(th['n1_min'], page_request_ids)
                                  .values_list('request_id', flat=True))
             for r in page_obj.object_list:

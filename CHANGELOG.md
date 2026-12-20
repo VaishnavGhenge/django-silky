@@ -5,6 +5,23 @@
      https://github.com/VaishnavGhenge/django-silky
      ────────────────────────────────────────────────────────────────────────── -->
 
+## Unreleased
+
+### Bug Fixes
+
+- **Migration 0010 no longer locks `silk_sqlquery` for the whole backfill.** It ran as one transaction on PostgreSQL and SQLite, so Silk's inserts from host requests waited for the full backfill. Each batch now commits on its own and the indexes are built afterwards. Databases that already applied 0010 are unaffected. If the process dies partway, the columns exist but 0010 is not recorded; see the PR ([#36](https://github.com/VaishnavGhenge/django-silky/pull/36)) for recovery.
+- **N+1 counts are no longer up to 30 s stale on small databases.** Only aggregates that take 50 ms or more to compute are cached now, so a development database shows a request as soon as it is recorded. Large tables keep the 30 s cache.
+
+### Performance
+
+- **The Requests page runs the N+1 subquery 6 times instead of 12 with the N+1 filter on.** Count, error count and averages come from one aggregate, the paginator reuses that count, and the N+1 count and row badges are not recomputed when every row is already an N+1 request.
+
+### Development
+
+- CONTRIBUTING.md, the code of conduct and package.json describe this fork instead of Jazzband ([#35](https://github.com/VaishnavGhenge/django-silky/pull/35)).
+
+---
+
 ## [1.7.2](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.7.2) (2026-12-03)
 
 ### Bug Fixes

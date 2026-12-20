@@ -518,10 +518,13 @@ class TestNPlusOneFilter(TestCase):
         self.assertFalse(NPlusOneFilter('50').contribute_to_query_set(qs).filter(pk=self.n1_request.pk).exists())
 
     def test_repeating_ids_see_new_requests_when_the_bucket_turns(self):
-        """The id set is cached per time bucket: a new N+1 request shows up once the bucket turns over."""
+        """A slow id set is cached per time bucket: a new N+1 request shows up once the bucket turns over."""
         from silk.utils import aggregate_cache
         from silk.utils.summary_data import repeating_request_ids
         start = 1_000_000 * aggregate_cache.BUCKET_SECONDS
+        slow = mock.patch.object(aggregate_cache, 'SLOW_SECONDS', 0)
+        slow.start()
+        self.addCleanup(slow.stop)
         with mock.patch('silk.utils.aggregate_cache.time.time', return_value=start):
             self.assertIn(str(self.n1_request.pk), repeating_request_ids(3))
         now = django_timezone.now()
