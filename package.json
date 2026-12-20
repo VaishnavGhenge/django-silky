@@ -1,7 +1,7 @@
 {
-  "name": "silk",
+  "name": "django-silky",
   "version": "5.6.0",
-  "description": "https://github.com/jazzband/django-silk",
+  "description": "Front-end assets for django-silky",
   "main": "index.js",
   "directories": {
     "doc": "docs",
@@ -15,14 +15,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/jazzband/django-silk.git"
+    "url": "https://github.com/VaishnavGhenge/django-silky.git"
   },
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "bugs": {
-    "url": "https://github.com/jazzband/django-silk/issues"
+    "url": "https://github.com/VaishnavGhenge/django-silky/issues"
   },
-  "homepage": "https://github.com/jazzband/django-silk",
+  "homepage": "https://github.com/VaishnavGhenge/django-silky",
   "devDependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
@@ -32,5 +32,6 @@
     "lucide": "^0.574.0",
     "playwright-core": "^1.64.1",
     "sass": "^1.85.1"
-  }
+  },
+  "private": true
 }
