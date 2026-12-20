@@ -350,7 +350,9 @@ class RequestsView(View):
         sort_list = self._get_sort_list(request)
         th = prefs.thresholds(request)
         # The N+1 filter always uses the viewer's current repeat count from Settings.
-        if raw_filters.get('nplusone', {}).get('value'):
+        n1_filtered = (raw_filters.get('nplusone', {}).get('typ') == 'NPlusOneFilter'
+                       and bool(raw_filters['nplusone'].get('value')))
+        if n1_filtered:
             raw_filters['nplusone'] = {**raw_filters['nplusone'], 'value': str(th['n1_min'])}
 
         qs = self._get_objects(
@@ -362,7 +364,6 @@ class RequestsView(View):
             sort_list=sort_list,
         )
 
-        n1_filtered = bool(raw_filters.get('nplusone', {}).get('value'))
         stats = self._stats(qs, th['n1_min'], n1_filtered)
         # One query for the page: join the response (status code) and compute DB
         # time as a subquery, instead of two extra queries per row.

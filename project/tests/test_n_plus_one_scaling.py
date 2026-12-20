@@ -300,6 +300,8 @@ class TestClearDropsCache(TransactionTestCase):
 
 
 class TestCheapAggregatesStayFresh(TestCase):
+    # Pinned so a slow CI run can't push a first compute over the threshold.
+    @mock.patch.object(aggregate_cache, 'SLOW_SECONDS', float('inf'))
     def test_a_new_n1_request_shows_up_at_once_on_a_small_table(self):
         reqs = seed()
         with at(0):
@@ -349,6 +351,19 @@ class TestRequestsPageWithTheN1Filter(TestCase):
         self.assertEqual(stats['errors'], 1)
         self.assertEqual(stats['n1'], 3)
         self.assertEqual(resp.context['page_obj'].paginator.count, Request.objects.count())
+
+
+class TestN1SlotWithAnotherFilter(TestCase):
+    def test_only_the_n1_filter_marks_every_row(self):
+        seed()
+        session = self.client.session
+        session['request_filters'] = {
+            'nplusone': {'typ': 'OverallTimeFilter', 'value': '10', 'str': 'x'}}
+        session.save()
+        resp = self.client.get(reverse('silk:requests'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertLess(resp.context['stats']['n1'], resp.context['stats']['count'])
+        self.assertFalse(all(r.has_n1 for r in resp.context['results']))
 
 
 class TestCacheFollowUps(TestCase):
