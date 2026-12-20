@@ -341,7 +341,7 @@ class SQLQueryManager(models.Manager):
 
 
 class SQLQuery(models.Model):
-    # The SQL template with %s placeholders; rows recorded before 0011 hold the SQL with values filled in.
+    # The SQL template with %s placeholders; rows recorded before 0012 hold the SQL with values filled in.
     query = TextField()
     # JSON list of the parameters, sensitive ones masked. NULL for old rows and with SILKY_STORE_SQL_PARAMS off.
     # A LOB on Oracle: never group, order or DISTINCT on it.

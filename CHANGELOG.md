@@ -7,7 +7,7 @@
 
 ## Unreleased
 
-Silk now stores each query as its SQL template with the parameters in a separate column, and masks parameters bound to sensitive columns. Requires migration `0011_sqlquery_params` (one nullable column, no backfill).
+Silk now stores each query as its SQL template with the parameters in a separate column, and masks parameters bound to sensitive columns. Requires migration `0012_sqlquery_params` (one nullable column, no backfill).
 
 ### Features
 

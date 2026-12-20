@@ -167,6 +167,13 @@ class TestExplain(RecordingMixin, TestCase):
         explain.assert_not_called()
         self.assertIsNone(q.analysis)
 
+    def test_nothing_is_explained_when_values_are_not_stored(self):
+        with patch('silk.sql._safe_explain_query', return_value='plan') as explain:
+            _, (q,) = self.record(lambda: list(User.objects.filter(pk=1)), SILKY_EXPLAIN_QUERIES=True,
+                                  SILKY_STORE_SQL_PARAMS=False)
+        explain.assert_not_called()
+        self.assertIsNone(q.analysis)
+
     def test_unmasked_query_is_still_explained(self):
         with patch('silk.sql._safe_explain_query', return_value='plan') as explain:
             _, (q,) = self.record(lambda: list(User.objects.filter(pk=1)), SILKY_EXPLAIN_QUERIES=True)

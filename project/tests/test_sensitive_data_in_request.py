@@ -76,6 +76,12 @@ class MaskCredentialsInFormsTest(TestCase):
         expected = f"foo={CLEANSED}"
         self.assertEqual(expected, self._mask(body))
 
+    def test_a_key_that_is_not_a_valid_regex_matches_literally(self):
+        SilkyConfig().SILKY_SENSITIVE_KEYS = {"tok(en", "foo"}
+        self.assertEqual(f"tok(en={CLEANSED}&foo={CLEANSED}&bar=1", self._mask("tok(en=a&foo=b&bar=1"))
+        self.assertEqual(json.dumps({"tok(en": CLEANSED, "bar": 1}),
+                         self._mask(json.dumps({"tok(en": "a", "bar": 1})))
+
     def test_sensitive_values_remain_unmasked_with_empty_settings(self):
         SilkyConfig().SILKY_SENSITIVE_KEYS = {}
         body = "foo=hidethis"

@@ -339,7 +339,7 @@ To store templates only, with no parameter values at all:
 SILKY_STORE_SQL_PARAMS = False  # default True
 ```
 
-With this off, the UI shows the template with `%s` placeholders, and a query repeated in one request is reported as a possible N+1 rather than a duplicate, because Silk cannot tell whether the values were the same.
+With this off, the UI shows the template with `%s` placeholders, no query is passed to `EXPLAIN` (its plan could quote the values), and a query repeated in one request is reported as a possible N+1 rather than a duplicate, because Silk cannot tell whether the values were the same.
 
 Queries recorded before the upgrade to parameter storage keep the text they were stored with, values filled in and unmasked.
 

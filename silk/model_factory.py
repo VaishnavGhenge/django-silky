@@ -14,6 +14,7 @@ from silk import models
 from silk.collector import DataCollector
 from silk.config import SilkyConfig
 from silk.utils.masking import MASK
+from silk.utils.masking import _as_regex
 from silk.utils.masking import sensitive_key_pattern as _sensitive_key_pattern
 
 Logger = logging.getLogger('silk.model_factory')
@@ -109,7 +110,7 @@ class RequestModelFactory:
         Mask credentials of potentially sensitive info before saving to db.
         """
         sensitive_keys = SilkyConfig().SILKY_SENSITIVE_KEYS
-        key_string = '|'.join(k for k in sensitive_keys if k)
+        key_string = '|'.join(_as_regex(k) for k in sensitive_keys if k)
 
         def replace_pattern_values(obj):
             pattern = re.compile(key_string, re.I)

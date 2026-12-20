@@ -182,9 +182,10 @@ def execute_sql(self, *args, **kwargs):
     if _should_wrap(sql_query):
         tb = _stack()
         stored_params, masked = capture_params(q, params)
+        store_params = SilkyConfig().SILKY_STORE_SQL_PARAMS
         query_dict = {
             'query': q,
-            'params': stored_params if SilkyConfig().SILKY_STORE_SQL_PARAMS else None,
+            'params': stored_params if store_params else None,
             'start_time': timezone.now(),
             'traceback': tb
         }
@@ -199,8 +200,8 @@ def execute_sql(self, *args, **kwargs):
             if request:
                 query_dict['request'] = request
             if getattr(self.query.model, '__module__', '') != 'silk.models':
-                # A plan can quote the values it ran with, so a query with masked values is not explained.
-                if succeeded and not masked:
+                # A plan can quote the values it ran with, so it is skipped when values must not be kept.
+                if succeeded and store_params and not masked:
                     query_dict['analysis'] = _safe_explain_query(self.connection, q, params)
                 DataCollector().register_query(query_dict)
             else:

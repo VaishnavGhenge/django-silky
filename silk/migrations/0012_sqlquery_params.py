@@ -4,7 +4,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('silk', '0010_sqlquery_pattern_location'),
+        ('silk', '0011_backfill_sqlquery_pattern_location'),
     ]
 
     operations = [
