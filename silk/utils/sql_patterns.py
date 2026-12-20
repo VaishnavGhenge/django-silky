@@ -15,6 +15,7 @@ from django.db.models import Avg, Count, Max, Min, Sum
 from silk.utils import aggregate_cache
 from silk.utils.insights import app_frame, repeat_kind, suggest_fix
 from silk.utils.prefs import N1_MIN
+from silk.utils.sql_params import display_sql
 
 # A pattern that runs this many times inside one request is flagged as repeating.
 # This is the default; each viewer can change it in Settings.
@@ -83,8 +84,9 @@ def looping_locations(repeat_min=REPEAT_MIN):
 
 
 def _samples(ids):
-    rows = _queries().filter(pk__in=ids).values('pk', 'query', 'traceback')
-    return {r['pk']: r for r in rows}
+    """{pk: {'query': SQL for display, 'traceback'}} for the sample queries *ids*."""
+    rows = _queries().filter(pk__in=ids).values('pk', 'query', 'params', 'traceback')
+    return {r['pk']: {'query': display_sql(r['query'], r['params']), 'traceback': r['traceback']} for r in rows}
 
 
 def patterns(repeat_min=REPEAT_MIN):

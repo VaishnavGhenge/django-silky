@@ -5,12 +5,15 @@ import re
 # Double-quoted identifiers like "table"."column" are kept intact
 # so the fingerprint remains human-readable for grouping.
 _RE_STRINGS = re.compile(r"'[^']*'")
+# A %s placeholder in a stored template stands for a value, like a literal.
+_RE_PLACEHOLDERS = re.compile(r'%s')
 _RE_NUMBERS = re.compile(r'\b\d+\b')
 _RE_WHITESPACE = re.compile(r'\s+')
 
 
 def fingerprint_query(sql: str) -> str:
     s = _RE_STRINGS.sub('?', sql)
+    s = _RE_PLACEHOLDERS.sub('?', s)
     s = _RE_NUMBERS.sub('?', s)
     return _RE_WHITESPACE.sub(' ', s).strip().lower()
 
@@ -84,7 +87,7 @@ def detect_n_plus_one_in_db(queries, threshold=3):
     )
     if not rows:
         return RepeatedPatterns([], set())
-    reps = queries.model.objects.using(queries.db).only('pk', 'query', 'pattern_hash').in_bulk([r['first'] for r in rows])
+    reps = queries.model.objects.using(queries.db).only('pk', 'query', 'params', 'pattern_hash').in_bulk([r['first'] for r in rows])
     groups = [RepeatedPattern(r['count'], r['total'] or 0, reps[r['first']]) for r in rows]
     flagged = set(queries.filter(pattern_hash__in=[r['pattern_hash'] for r in rows]).values_list('pk', flat=True))
     return RepeatedPatterns(groups, flagged)

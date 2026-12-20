@@ -7,14 +7,29 @@
 
 ## Unreleased
 
+Silk now stores each query as its SQL template with the parameters in a separate column, and masks parameters bound to sensitive columns. Run `migrate silk`: `0011_backfill_sqlquery_pattern_location` (see Bug Fixes) and `0012_sqlquery_params` (one nullable column, no backfill).
+
+### Features
+
+- **Masked SQL parameters.** A session lookup was stored as `... WHERE "django_session"."session_key" = 4f2c...`, with the key in clear and unquoted. Silk now stores the template and a JSON list of parameters, and replaces a value with `********************` when the column it binds to matches `SILKY_SENSITIVE_KEYS`: comparisons (including PostgreSQL's regex operators), `IN` lists and tuples in `WHERE`, and any expression after `SET col =` in `UPDATE` (including `bulk_update`). When the column cannot be read from the SQL, the value is stored as is. Silk does not record `INSERT` statements: Django runs them outside the code path Silk wraps. A masked value is stored as a short HMAC keyed with `SECRET_KEY`, so equal secrets still compare equal, and a query with a masked value is not passed to `EXPLAIN`, whose plan can quote the values. The SQL pages, request panel, SQL patterns, Hotspots and Compare show the query with the stored values filled in as SQL literals.
+- **`SILKY_STORE_SQL_PARAMS`** (default `True`). Set it to `False` to store templates only; the UI then shows `%s` placeholders.
+
 ### Bug Fixes
 
 - **Upgrading from 0009 no longer locks `silk_sqlquery` for the whole backfill** ([#36](https://github.com/VaishnavGhenge/django-silky/pull/36)). Migration 0010 ran the Python backfill inside its schema transaction, so Silk's inserts from host requests waited for every row. 0010 now only adds the columns and indexes, and the new 0011 backfills in batches that each commit on their own. 0011 skips rows that already have a pattern hash, so it is safe to rerun and nearly instant on databases that already applied 0010.
 - **N+1 counts are no longer up to 30 s stale on small databases.** Only aggregates that take 50 ms or more to compute are cached now, so a development database shows a request as soon as it is recorded. Large tables keep the 30 s cache.
+- **Lookups by string value group into one pattern.** String parameters were inserted without quotes, so the pattern fingerprint kept them, and every session key got its own pattern. Patterns are now hashed from the template.
+- **Duplicate or N+1 is decided on SQL and parameters.** Identical templates with different parameters count as an N+1, the same template with the same parameters as a duplicate.
+- **An invalid regex in `SILKY_SENSITIVE_KEYS` no longer raises in the query path.** A key such as `tok(en` that does not compile as a regex is matched literally.
 
 ### Performance
 
 - **The Requests page runs the N+1 subquery 6 times instead of 12 with the N+1 filter on.** Count, error count and averages come from one aggregate, the paginator reuses that count, and the N+1 count and row badges are not recomputed when every row is already an N+1 request.
+
+### Upgrade notes
+
+- Pattern history splits at the upgrade for queries with string values only: old rows were hashed from text with the string filled in unquoted, so such a query shape appears once for old rows and once for new ones until the old rows are garbage collected. Numeric values, and placeholders in new rows, both fingerprint as `?`, so those patterns carry on.
+- Queries recorded before the upgrade keep any secrets they already stored. Run `python manage.py silk_clear_request_log` to remove them.
 
 ### Development
 

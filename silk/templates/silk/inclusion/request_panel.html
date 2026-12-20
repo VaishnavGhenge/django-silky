@@ -33,7 +33,7 @@
                 {% for r in sql.rows %}
                 <a class="wf__row{% if r.repeated %} is-repeat{% endif %}" href="{% url 'silk:request_sql_detail' request_id=silk_request.pk sql_id=r.q.pk %}"{% if sql.timeline %} title="Started {{ r.offset|dur }} into the request"{% endif %}>
                     <span class="wf__n">#{{ forloop.counter }}</span>
-                    <span class="wf__sql"><span class="wf__kw t-{{ r.type }}">{{ r.type }}</span> <b>{{ r.table }}</b> {{ r.q.query|truncatechars:140 }}</span>
+                    <span class="wf__sql"><span class="wf__kw t-{{ r.type }}">{{ r.type }}</span> <b>{{ r.table }}</b> {{ r.q.display_query|truncatechars:140 }}</span>
                     <span class="wf__track"><i style="margin-left:{{ r.left|unlocalize }}%;width:{{ r.width|unlocalize }}%"></i></span>
                     <span class="wf__ms">{{ r.ms|dur }}</span>
                 </a>
@@ -45,7 +45,7 @@
                 {% for g in sql.groups %}
                 <a class="wf__row{% if g.repeated %} is-repeat{% endif %}" href="{{ sql_url }}?p={{ g.hash }}">
                     <span class="wf__n">{{ g.n }}×</span>
-                    <span class="wf__sql"><span class="wf__kw t-{{ g.type }}">{{ g.type }}</span> <b>{{ g.table }}</b> {{ g.q.query|truncatechars:140 }}</span>
+                    <span class="wf__sql"><span class="wf__kw t-{{ g.type }}">{{ g.type }}</span> <b>{{ g.table }}</b> {{ g.q.display_query|truncatechars:140 }}</span>
                     <span class="wf__track"><i style="width:{{ g.width|unlocalize }}%"></i></span>
                     <span class="wf__ms">{{ g.ms|dur }}</span>
                 </a>

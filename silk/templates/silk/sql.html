@@ -35,7 +35,7 @@
         {% for group in n_plus_one.groups %}
         <a class="group" href="{% url 'silk:sql' %}?p={{ group.representative.pattern_hash }}" title="See this pattern across requests">
             <span class="group__n is-hot">{{ group.count }}×</span>
-            <span class="wf__sql"><span class="sqltype t-{{ group.representative.query|sql_type }}">{{ group.representative.query|sql_type }}</span> <span class="muted">{{ group.representative.query|truncatechars:140 }}</span></span>
+            <span class="wf__sql"><span class="sqltype t-{{ group.representative.query|sql_type }}">{{ group.representative.query|sql_type }}</span> <span class="muted">{{ group.representative.display_query|truncatechars:140 }}</span></span>
             <span class="wf__ms">{{ group.total_time_taken|dur }}</span>
         </a>
         {% endfor %}
@@ -53,7 +53,7 @@
                 {% with at=q.offset_ms|offset %}<td class="mono small nowrap" title="{% if at %}Started this long after the request{% else %}Start time falls outside the request{% endif %}">{{ at|default:"·" }}</td>{% endwith %}
                 <td class="c-path-cell">
                     <a class="row-link pat" href="{{ detail_url }}"><span class="sqltype t-{{ q.query|sql_type }}">{{ q.query|sql_type }}</span><code>{{ q.tables_involved|join:", "|default:"·" }}</code>{% if n_plus_one_ids and q.pk in n_plus_one_ids %} <span class="flag">repeated</span>{% endif %}</a>
-                    <div class="pat__sql">{{ q.query|truncatechars:200 }}</div>
+                    <div class="pat__sql">{{ q.display_query|truncatechars:200 }}</div>
                 </td>
                 <td class="num mono">{{ q.num_joins }}</td>
                 <td class="num"><div class="timecell t-{% if q.time_taken >= 100 %}bad{% elif q.time_taken >= 20 %}ok{% else %}good{% endif %}"><b>{{ q.time_taken|dur }}</b><span class="timebar"><i style="width:{% widthratio q.time_taken max_ms 100 %}%"></i></span></div></td>

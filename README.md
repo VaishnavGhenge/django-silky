@@ -325,9 +325,23 @@ SILKY_META = True  # shows how long Silk itself takes per request
 SILKY_SENSITIVE_KEYS = {'username', 'api', 'token', 'key', 'secret', 'password', 'signature'}
 ```
 
-Silk replaces a value with `********************` before storing it when its name contains any of these keys (case-insensitive substring match). This applies to request body fields (form and JSON), request and response header names, query-string parameter names, and query parameters inside URL-valued headers such as `Referer` and `Location`. So `X-Api-Key`, `X-CSRFToken`, `?access_token=` and `Referer: https://example.com/?token=...` are all masked. The `Authorization` header (and `Proxy-Authorization`) is always masked, and the `Cookie` header is masked while `SILKY_HIDE_COOKIES = True` (the default). SQL query text is stored as-is.
+Silk replaces a value with `********************` before storing it when its name contains any of these keys (case-insensitive substring match). This applies to request body fields (form and JSON), request and response header names, query-string parameter names, and query parameters inside URL-valued headers such as `Referer` and `Location`. So `X-Api-Key`, `X-CSRFToken`, `?access_token=` and `Referer: https://example.com/?token=...` are all masked. The `Authorization` header (and `Proxy-Authorization`) is always masked, and the `Cookie` header is masked while `SILKY_HIDE_COOKIES = True` (the default).
 
 Because the match is a substring, the default keys also mask some harmless names: `api` matches `capital` and `X-Api-Version`, and `key` matches `keyword`, `sort_key` and `Sec-WebSocket-Key`. Set `SILKY_SENSITIVE_KEYS` to a narrower set if that hides values you need.
+
+SQL is stored as the query template (`... WHERE "django_session"."session_key" = %s`) with its parameters in a separate column, and the UI fills them back in as SQL literals. A parameter is masked when the column it binds to matches the same keys: `col = %s` and the other comparison operators (including `LIKE`, `REGEXP` and PostgreSQL's `~`, `~*`, `!~`, `!~*`), `col IN (%s, ...)`, `col BETWEEN %s AND %s`, tuples by position (`(a, b) IN ((%s, %s))`), and any expression after `SET col =` in an `UPDATE` (including `bulk_update`). Bare, `"quoted"` and `` `backticked` `` identifiers are recognised. When Silk cannot tell which column a parameter belongs to (a placeholder in a `SELECT` list, an expression on the left of the comparison, unusual raw SQL), the value is stored unmasked. JSONField key lookups such as `config__api_key=...` are matched on the column name (`config`), not on the key. Silk does not record `INSERT` statements at all: Django runs them outside the code path Silk wraps.
+
+A masked value is stored as a short HMAC of the original keyed with `SECRET_KEY`, never shown in the UI, so Silk can still tell three lookups of different tokens (a possible N+1) from one token looked up three times (a duplicate). Queries with a masked value are not passed to `EXPLAIN`, because a plan can quote the values it ran with.
+
+To store templates only, with no parameter values at all:
+
+```python
+SILKY_STORE_SQL_PARAMS = False  # default True
+```
+
+With this off, the UI shows the template with `%s` placeholders, no query is passed to `EXPLAIN` (its plan could quote the values), and a query repeated in one request is reported as a possible N+1 rather than a duplicate, because Silk cannot tell whether the values were the same.
+
+Queries recorded before the upgrade to parameter storage keep the text they were stored with, values filled in and unmasked.
 
 ### Custom profiler storage
 

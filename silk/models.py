@@ -31,6 +31,7 @@ from silk.config import SilkyConfig
 from silk.utils.insights import code_location
 from silk.utils.n_plus_one import pattern_hash
 from silk.utils.profile_parser import parse_profile
+from silk.utils.sql_params import display_sql
 
 Logger = logging.getLogger('silk.models')
 
@@ -340,7 +341,11 @@ class SQLQueryManager(models.Manager):
 
 
 class SQLQuery(models.Model):
+    # The SQL template with %s placeholders; rows recorded before 0012 hold the SQL with values filled in.
     query = TextField()
+    # JSON list of the parameters, sensitive ones masked. NULL for old rows and with SILKY_STORE_SQL_PARAMS off.
+    # A LOB on Oracle: never group, order or DISTINCT on it.
+    params = TextField(null=True, blank=True)
     start_time = DateTimeField(null=True, blank=True, default=timezone.now)
     end_time = DateTimeField(null=True, blank=True)
     time_taken = FloatField(blank=True, null=True)  # milliseconds
@@ -373,8 +378,13 @@ class SQLQuery(models.Model):
         return '\n'.join(self.traceback.split('\n')[::2])
 
     @property
+    def display_query(self):
+        """The SQL as it ran, with the stored (masked) parameters filled in as literals."""
+        return display_sql(self.query, self.params)
+
+    @property
     def formatted_query(self):
-        return sqlparse.format(self.query, reindent=True, keyword_case='upper')
+        return sqlparse.format(self.display_query, reindent=True, keyword_case='upper')
 
     @property
     def num_joins(self):

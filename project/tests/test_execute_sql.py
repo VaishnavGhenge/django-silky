@@ -1,3 +1,4 @@
+import json
 from unittest.mock import Mock, NonCallableMagicMock, NonCallableMock, patch
 
 from django.test import TestCase
@@ -78,16 +79,16 @@ class TestCallRequest(BaseTestCase):
         self.mock_sql._execute_sql.assert_called_once_with(*self.args, **self.kwargs)
         self.assertEqual(1, len(DataCollector().queries))
         query = list(DataCollector().queries.values())[0]
-        expected = self.query_string % tuple(force_str(param) for param in self.query_params)
-        self.assertEqual(query['query'], expected)
+        self.assertEqual(query['query'], self.query_string)
+        self.assertEqual(json.loads(query['params']), [force_str(param) for param in self.query_params])
 
     def test_query_unicode(self):
         self.call_execute_sql(Request(), _unicode_binary_mock_query_params)
         self.mock_sql._execute_sql.assert_called_once_with(*self.args, **self.kwargs)
         self.assertEqual(1, len(DataCollector().queries))
         query = list(DataCollector().queries.values())[0]
-        expected = self.query_string % tuple(force_str(param) for param in self.query_params)
-        self.assertEqual(query['query'], expected)
+        self.assertEqual(query['query'], self.query_string)
+        self.assertEqual(json.loads(query['params']), [force_str(param) for param in self.query_params])
 
     def test_query_non_unicode(self):
         self.call_execute_sql(Request(), _non_unicode_binary_mock_query_params)

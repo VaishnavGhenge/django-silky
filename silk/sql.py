@@ -11,6 +11,7 @@ from django.utils.encoding import force_str
 
 from silk.collector import DataCollector
 from silk.config import SilkyConfig
+from silk.utils.sql_params import capture_params
 
 Logger = logging.getLogger('silk.sql')
 
@@ -180,8 +181,11 @@ def execute_sql(self, *args, **kwargs):
         return self._execute_sql(*args, **kwargs)
     if _should_wrap(sql_query):
         tb = _stack()
+        stored_params, masked = capture_params(q, params)
+        store_params = SilkyConfig().SILKY_STORE_SQL_PARAMS
         query_dict = {
-            'query': sql_query,
+            'query': q,
+            'params': stored_params if store_params else None,
             'start_time': timezone.now(),
             'traceback': tb
         }
@@ -196,7 +200,8 @@ def execute_sql(self, *args, **kwargs):
             if request:
                 query_dict['request'] = request
             if getattr(self.query.model, '__module__', '') != 'silk.models':
-                if succeeded:
+                # A plan can quote the values it ran with, so it is skipped when values must not be kept.
+                if succeeded and store_params and not masked:
                     query_dict['analysis'] = _safe_explain_query(self.connection, q, params)
                 DataCollector().register_query(query_dict)
             else:
