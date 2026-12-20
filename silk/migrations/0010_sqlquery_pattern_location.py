@@ -2,32 +2,10 @@
 
 from django.db import migrations, models
 
-BATCH = 2000
-
-
-def backfill(apps, schema_editor):
-    """Fill pattern_hash and code_location for queries recorded before this migration."""
-    from silk.utils.insights import code_location
-    from silk.utils.n_plus_one import pattern_hash
-
-    SQLQuery = apps.get_model('silk', 'SQLQuery')
-    db = schema_editor.connection.alias
-    last_pk = 0
-    while True:
-        batch = list(
-            SQLQuery.objects.using(db).filter(pk__gt=last_pk).order_by('pk')
-            .only('pk', 'query', 'traceback')[:BATCH]
-        )
-        if not batch:
-            break
-        for q in batch:
-            q.pattern_hash = pattern_hash(q.query)
-            q.code_location = code_location(q.traceback)
-        SQLQuery.objects.using(db).bulk_update(batch, ['pattern_hash', 'code_location'])
-        last_pk = batch[-1].pk
-
 
 class Migration(migrations.Migration):
+    # The backfill lives in 0011, outside this transaction, so the
+    # ADD COLUMN lock is released as soon as these schema changes commit.
 
     dependencies = [
         ('silk', '0009_alter_request_prof_file'),
@@ -52,5 +30,4 @@ class Migration(migrations.Migration):
             model_name='sqlquery',
             index=models.Index(fields=['code_location', 'request'], name='silk_sqlq_location_req_idx'),
         ),
-        migrations.RunPython(backfill, migrations.RunPython.noop),
     ]
