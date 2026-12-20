@@ -21,13 +21,21 @@ def backfill(apps, schema_editor):
         if not batch:
             break
         for q in batch:
-            q.pattern_hash = pattern_hash(q.query)
-            q.code_location = code_location(q.traceback)
+            # The migration is not atomic, so one bad row must not stop it halfway.
+            try:
+                q.pattern_hash = pattern_hash(q.query)
+                q.code_location = code_location(q.traceback)
+            except Exception:
+                q.pattern_hash, q.code_location = '', ''
         SQLQuery.objects.using(db).bulk_update(batch, ['pattern_hash', 'code_location'])
         last_pk = batch[-1].pk
 
 
 class Migration(migrations.Migration):
+    # Each statement and each backfill batch commits on its own, so a large
+    # silk_sqlquery is never locked for the whole backfill. The indexes come
+    # after the backfill so bulk_update doesn't have to maintain them.
+    atomic = False
 
     dependencies = [
         ('silk', '0009_alter_request_prof_file'),
@@ -44,6 +52,7 @@ class Migration(migrations.Migration):
             name='pattern_hash',
             field=models.CharField(blank=True, db_default='', default='', max_length=40),
         ),
+        migrations.RunPython(backfill, migrations.RunPython.noop),
         migrations.AddIndex(
             model_name='sqlquery',
             index=models.Index(fields=['pattern_hash', 'request'], name='silk_sqlq_pattern_req_idx'),
@@ -52,5 +61,4 @@ class Migration(migrations.Migration):
             model_name='sqlquery',
             index=models.Index(fields=['code_location', 'request'], name='silk_sqlq_location_req_idx'),
         ),
-        migrations.RunPython(backfill, migrations.RunPython.noop),
     ]
