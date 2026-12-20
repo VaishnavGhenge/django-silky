@@ -13,6 +13,8 @@ from django.urls import Resolver404, resolve
 from silk import models
 from silk.collector import DataCollector
 from silk.config import SilkyConfig
+from silk.utils.masking import MASK
+from silk.utils.masking import sensitive_key_pattern as _sensitive_key_pattern
 
 Logger = logging.getLogger('silk.model_factory')
 
@@ -52,14 +54,6 @@ def _parse_content_type(content_type):
     return content_type, char_set
 
 
-def _sensitive_key_pattern(extra_keys=()):
-    # An empty key would add an empty alternative that matches every name.
-    keys = [k for k in (*SilkyConfig().SILKY_SENSITIVE_KEYS, *extra_keys) if k]
-    if not keys:
-        return None
-    return re.compile('|'.join(keys), re.I)
-
-
 _QUERY_PAIR = re.compile(r'([?&;])([^=&;#]+)=([^&;#]*)')
 
 
@@ -79,7 +73,7 @@ def _mask_url_query(value, pattern, substitute):
 class RequestModelFactory:
     """Produce Request models from Django request objects"""
     # String to replace on masking
-    CLEANSED_SUBSTITUTE = '********************'
+    CLEANSED_SUBSTITUTE = MASK
 
     def __init__(self, request):
         super().__init__()

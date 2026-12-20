@@ -5,6 +5,27 @@
      https://github.com/VaishnavGhenge/django-silky
      ────────────────────────────────────────────────────────────────────────── -->
 
+## Unreleased
+
+Silk now stores each query as its SQL template with the parameters in a separate column, and masks parameters bound to sensitive columns. Requires migration `0011_sqlquery_params` (one nullable column, no backfill).
+
+### Features
+
+- **Masked SQL parameters.** A session lookup was stored as `... WHERE "django_session"."session_key" = 4f2c...`, with the key in clear and unquoted. Silk now stores the template and a JSON list of parameters, and replaces a value with `********************` when the column it binds to matches `SILKY_SENSITIVE_KEYS`: comparisons and `IN` lists in `WHERE`, `SET col = %s` in `UPDATE` (including `bulk_update`), and `INSERT` column lists, by position, for single and bulk inserts. When the column cannot be read from the SQL, the value is stored as is. The SQL pages, request panel, SQL patterns, Hotspots and Compare show the query with the stored values filled in as SQL literals.
+- **`SILKY_STORE_SQL_PARAMS`** (default `True`). Set it to `False` to store templates only; the UI then shows `%s` placeholders.
+
+### Bug Fixes
+
+- **Lookups by string value group into one pattern.** String parameters were inserted without quotes, so the pattern fingerprint kept them, and every session key got its own pattern. Patterns are now hashed from the template.
+- **Duplicate or N+1 is decided on SQL and parameters.** Identical templates with different parameters count as an N+1, the same template with the same parameters as a duplicate.
+
+### Upgrade notes
+
+- Pattern history splits at the upgrade: queries recorded before it were hashed from the text with values filled in, so the same query shape appears once for old rows and once for new ones until the old rows are garbage collected.
+- Queries recorded before the upgrade keep any secrets they already stored. Run `python manage.py silk_clear_request_log` to remove them.
+
+---
+
 ## [1.7.2](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.7.2) (2026-12-03)
 
 ### Bug Fixes

@@ -12,6 +12,7 @@ import sysconfig
 
 from silk.utils.n_plus_one import detect_n_plus_one
 from silk.utils.prefs import N1_MIN
+from silk.utils.sql_params import has_placeholder
 
 _FRAME = re.compile(r'File "(?P<file>[^"]+)", line (?P<line>\d+), in (?P<func>\S+)')
 _SILK_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -106,13 +107,21 @@ def code_location(traceback):
 
 
 def repeat_kind(queries):
-    """'dup' when every query in the group is byte-identical, otherwise 'n1'.
+    """'dup' when every query in the group ran the same SQL with the same parameters, otherwise 'n1'.
 
-    Silk stores SQL with parameters interpolated, so identical text means the
-    same parameters: the same rows fetched again. Different text with the same
-    shape is one lookup per row: an N+1.
+    The same SQL and parameters means the same rows fetched again. The same
+    shape with different values is one lookup per row: an N+1. Rows recorded
+    before parameters were stored hold the SQL with values filled in, so their
+    text alone tells. A template stored without its parameters
+    (SILKY_STORE_SQL_PARAMS off) cannot tell, and counts as an N+1.
     """
-    return 'dup' if len({q.query for q in queries}) == 1 else 'n1'
+    keys = set()
+    for q in queries:
+        params = getattr(q, 'params', None)
+        if params is None and has_placeholder(q.query):
+            return 'n1'
+        keys.add((q.query, params))
+    return 'dup' if len(keys) == 1 else 'n1'
 
 
 # Django names tables <app_label>_<model>. App labels may contain underscores but
@@ -244,7 +253,7 @@ def request_insights(silk_request, queries, repeat_min=N1_MIN):
             'kind': repeat_kind(g.queries),
             'fix': suggest_fix(g.queries),
             'frame': frame,
-            'sql': g.representative.query,
+            'sql': g.representative.display_query,
         })
     db_ms = sum(q.time_taken or 0 for q in queries)
     total_ms = silk_request.time_taken or 0

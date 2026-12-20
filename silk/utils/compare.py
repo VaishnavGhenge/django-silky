@@ -11,6 +11,7 @@ from django.db.models.functions import Coalesce, NullIf, RowNumber
 from django.utils import timezone
 
 from silk.utils.fmt import fmt_ms
+from silk.utils.sql_params import display_sql
 from silk.utils.sql_patterns import sql_table, sql_type
 from silk.utils.summary_data import REPEAT_MIN, _pct, repeating_request_ids
 
@@ -40,7 +41,8 @@ def endpoint_expr():
 
 def _samples(ids):
     from silk.models import SQLQuery
-    return dict(SQLQuery.objects.filter(pk__in=ids).values_list('pk', 'query'))
+    rows = SQLQuery.objects.filter(pk__in=ids).values_list('pk', 'query', 'params')
+    return {pk: display_sql(query, params) for pk, query, params in rows}
 
 
 def _pattern_rows(qs):

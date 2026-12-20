@@ -84,7 +84,7 @@ def detect_n_plus_one_in_db(queries, threshold=3):
     )
     if not rows:
         return RepeatedPatterns([], set())
-    reps = queries.model.objects.using(queries.db).only('pk', 'query', 'pattern_hash').in_bulk([r['first'] for r in rows])
+    reps = queries.model.objects.using(queries.db).only('pk', 'query', 'params', 'pattern_hash').in_bulk([r['first'] for r in rows])
     groups = [RepeatedPattern(r['count'], r['total'] or 0, reps[r['first']]) for r in rows]
     flagged = set(queries.filter(pattern_hash__in=[r['pattern_hash'] for r in rows]).values_list('pk', flat=True))
     return RepeatedPatterns(groups, flagged)

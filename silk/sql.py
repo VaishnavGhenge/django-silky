@@ -11,6 +11,7 @@ from django.utils.encoding import force_str
 
 from silk.collector import DataCollector
 from silk.config import SilkyConfig
+from silk.utils.sql_params import capture_params
 
 Logger = logging.getLogger('silk.sql')
 
@@ -181,7 +182,8 @@ def execute_sql(self, *args, **kwargs):
     if _should_wrap(sql_query):
         tb = _stack()
         query_dict = {
-            'query': sql_query,
+            'query': q,
+            'params': capture_params(q, params) if SilkyConfig().SILKY_STORE_SQL_PARAMS else None,
             'start_time': timezone.now(),
             'traceback': tb
         }
