@@ -41,6 +41,10 @@ def at(seconds):
     return mock.patch('silk.utils.aggregate_cache.time.time', return_value=BUCKET + seconds)
 
 
+# Seeded tables are tiny, so every aggregate is cheap and none would be stored.
+store_every_aggregate = mock.patch.object(aggregate_cache, 'SLOW_SECONDS', 0)
+
+
 def old_n_plus_one_ids(repeat_min):
     """The N+1 set as NPlusOneFilter computed it before: every query's text fingerprinted in Python."""
     buckets = {}
@@ -144,6 +148,7 @@ class TestNoQueryTextReadForNPlusOne(TestCase):
         self.assertEqual(text_reads, [])
 
 
+@store_every_aggregate
 class TestTimeBucketCache(TestCase):
     def test_cached_within_the_bucket_even_when_new_queries_arrive(self):
         reqs = seed()
@@ -182,6 +187,7 @@ class TestTimeBucketCache(TestCase):
         self.assertEqual(compute.call_count, 2)
 
 
+@store_every_aggregate
 class TestRowClicksReuseTheList(TestCase):
     def setUp(self):
         reqs = seed()
@@ -281,6 +287,7 @@ class TestRequestQueriesLoadOnlyWhatIsShown(TestCase):
         self.assertTrue(any('LIMIT 5' in s for s in listing), listing)
 
 
+@store_every_aggregate
 class TestClearDropsCache(TransactionTestCase):
     """The clear view TRUNCATEs on PostgreSQL and MySQL, which a TestCase transaction cannot contain."""
 
@@ -290,6 +297,73 @@ class TestClearDropsCache(TransactionTestCase):
             self.assertTrue(repeating_request_ids(3))
             self.client.post(reverse('silk:cleardb'), {'clear_all': 'on'})
             self.assertEqual(repeating_request_ids(3), set())
+
+
+class TestCheapAggregatesStayFresh(TestCase):
+    # Pinned so a slow CI run can't push a first compute over the threshold.
+    @mock.patch.object(aggregate_cache, 'SLOW_SECONDS', float('inf'))
+    def test_a_new_n1_request_shows_up_at_once_on_a_small_table(self):
+        reqs = seed()
+        with at(0):
+            self.assertNotIn(str(reqs['clean'].pk), repeating_request_ids(3))
+            self.assertEqual(quick_views.nav_counts(1000, 3)['n1'], 3)
+        record(reqs['clean'], [lookup('shop_late', i) for i in range(3)])
+        with at(1):
+            self.assertIn(str(reqs['clean'].pk), repeating_request_ids(3))
+            self.assertEqual(quick_views.nav_counts(1000, 3)['n1'], 4)
+
+    def test_slow_aggregates_are_stored(self):
+        compute = mock.Mock(return_value=1)
+        clock = iter([0.0, aggregate_cache.SLOW_SECONDS, 10.0, 10.0])
+        with at(0), mock.patch('silk.utils.aggregate_cache.time.perf_counter', side_effect=lambda: next(clock)):
+            aggregate_cache.cached('slow', (), compute)
+            aggregate_cache.cached('slow', (), compute)
+        self.assertEqual(compute.call_count, 1)
+
+
+class TestRequestsPageWithTheN1Filter(TestCase):
+    def test_the_group_by_subquery_runs_once_per_number_shown(self):
+        reqs = seed()
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.client.get(reverse('silk:requests') + '?quick=n1')
+        repeats = [q for q in ctx.captured_queries
+                   if 'GROUP BY' in _sql(q) and '"pattern_hash"' in _sql(q)]
+        # The filtered page: one aggregate, two percentiles, the sparkline and
+        # the rows. The sidebar's N+1 count is the sixth.
+        self.assertLessEqual(len(repeats), 6, '\n'.join(_sql(q)[:120] for q in repeats))
+
+        stats = resp.context['stats']
+        expected = {str(reqs[name].pk) for name in ('n1_5', 'n1_3', 'dup')}
+        self.assertEqual({str(r.pk) for r in resp.context['results']}, expected)
+        self.assertEqual(stats['count'], 3)
+        self.assertEqual(stats['n1'], 3)
+        self.assertEqual(resp.context['page_obj'].paginator.count, 3)
+        self.assertTrue(all(r.has_n1 for r in resp.context['results']))
+
+    def test_unfiltered_stats_still_count_errors_and_n1(self):
+        from .factories import ResponseFactory
+        reqs = seed()
+        ResponseFactory(request=reqs['n1_5'], status_code=500)
+        ResponseFactory(request=reqs['clean'], status_code=200)
+        resp = self.client.get(reverse('silk:requests'))
+        stats = resp.context['stats']
+        self.assertEqual(stats['count'], Request.objects.count())
+        self.assertEqual(stats['errors'], 1)
+        self.assertEqual(stats['n1'], 3)
+        self.assertEqual(resp.context['page_obj'].paginator.count, Request.objects.count())
+
+
+class TestN1SlotWithAnotherFilter(TestCase):
+    def test_only_the_n1_filter_marks_every_row(self):
+        seed()
+        session = self.client.session
+        session['request_filters'] = {
+            'nplusone': {'typ': 'OverallTimeFilter', 'value': '10', 'str': 'x'}}
+        session.save()
+        resp = self.client.get(reverse('silk:requests'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertLess(resp.context['stats']['n1'], resp.context['stats']['count'])
+        self.assertFalse(all(r.has_n1 for r in resp.context['results']))
 
 
 class TestCacheFollowUps(TestCase):
