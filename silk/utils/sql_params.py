@@ -2,21 +2,27 @@
 
 The column a parameter binds to is read from the SQL around its placeholder:
 
-- ``col <op> %s`` for =, <>, !=, <, >, <=, >=, LIKE, ILIKE, REGEXP, IN, BETWEEN
-  and IS [NOT] DISTINCT FROM, in WHERE, HAVING, JOIN conditions and UPDATE SET;
-- ``col IN (%s, %s, ...)``, ``col BETWEEN %s AND %s``;
+- ``col <op> %s`` for =, <>, !=, <, >, <=, >=, LIKE, ILIKE, REGEXP, the
+  PostgreSQL regex operators ~, ~*, !~, !~*, IN, BETWEEN and IS [NOT] DISTINCT FROM;
+- ``col IN (%s, %s, ...)``, ``col BETWEEN %s AND %s``, ``REGEXP_LIKE(col, %s)``;
+- tuples, by position: ``(a, b) IN ((%s, %s))``, ``(a, b) = (%s, %s)``;
 - the column or placeholder wrapped in a function or cast: ``UPPER("t"."col"::text) = UPPER(%s)``;
-- INSERT column lists, mapped by position to VALUES rows (one or many),
-  PostgreSQL's ``SELECT * FROM UNNEST(...)`` and Oracle's ``SELECT ... UNION ALL`` bulk inserts.
+- any expression after ``SET col =`` up to the next top-level comma, including
+  bulk_update's ``CASE WHEN ... THEN %s``.
 
 Identifiers may be bare, "double-quoted" or `backticked`. When the column cannot
 be read (an expression on the left, a placeholder in a SELECT list, raw SQL in an
-unusual shape) the value is stored unmasked.
+unusual shape) the value is stored unmasked. A JSONField key lookup is matched on
+the column's name, not the key's.
+
+Django runs INSERTs through SQLInsertCompiler.execute_sql, which Silk does not
+wrap, so INSERT statements are never recorded and need no handling here.
 """
 import json
 import math
 import re
 
+from django.utils.crypto import salted_hmac
 from django.utils.encoding import force_str
 
 from silk.utils.masking import MASK, sensitive_key_pattern
@@ -29,16 +35,29 @@ _TOKEN = re.compile(r"""
   | %s
   | [A-Za-z_][\w$]*
   | \d+(?:\.\d+)?
-  | <=|>=|<>|!=|::|\|\|
+  | <=|>=|<>|!=|::|\|\||->>|->|\#>>|\#>|!~\*|!~|~\*
   | \S
 """, re.X)
 
-_OPERATORS = {'=', '<>', '!=', '<', '>', '<=', '>=', 'LIKE', 'ILIKE', 'REGEXP', 'RLIKE', 'GLOB', 'IN', 'BETWEEN'}
-_NOT_COLUMNS = {
-    'AND', 'OR', 'NOT', 'NULL', 'TRUE', 'FALSE', 'SELECT', 'WHERE', 'SET', 'ON', 'HAVING', 'CASE', 'WHEN',
-    'THEN', 'ELSE', 'END', 'VALUES', 'FROM', 'AS', 'IS', 'DISTINCT', 'BINARY', 'ANY', 'ALL', 'SOME',
+_OPERATORS = {
+    '=', '<>', '!=', '<', '>', '<=', '>=', '~', '~*', '!~', '!~*',
+    'LIKE', 'ILIKE', 'REGEXP', 'RLIKE', 'GLOB', 'IN', 'BETWEEN',
 }
+# Words that end the right-hand side of a comparison or a SET assignment.
+_BOUNDARIES = {
+    'AND', 'OR', 'WHERE', 'WHEN', 'THEN', 'ELSE', 'HAVING', 'LIMIT', 'OFFSET', 'ORDER', 'GROUP',
+    'FROM', 'RETURNING', 'SELECT', 'ON', 'JOIN', 'SET', 'UNION', 'VALUES', 'USING', 'FOR',
+}
+_NOT_COLUMNS = _BOUNDARIES | {
+    'NOT', 'NULL', 'TRUE', 'FALSE', 'CASE', 'END', 'AS', 'IS', 'DISTINCT', 'BINARY', 'ANY', 'ALL', 'SOME',
+    'EXISTS', 'IN', 'LIKE', 'ILIKE', 'REGEXP', 'RLIKE', 'GLOB', 'BETWEEN', 'ESCAPE', 'COLLATE',
+}
+# Functions that take the column first and the pattern after it.
+_COLUMN_FIRST = {'REGEXP_LIKE'}
+# ("t"."config" -> %s) keeps "config" as the column the expression stands for.
+_JSON_PATH = {'->', '->>', '#>', '#>>'}
 _PLACEHOLDER = re.compile(r'%s')
+_HMAC_SALT = 'silk.sql_params.masked'
 
 
 def _is_identifier(token):
@@ -54,175 +73,130 @@ def _name(token):
     return token
 
 
-def _matching_open(tokens, close):
-    depth = 0
-    for k in range(close, -1, -1):
-        if tokens[k] == ')':
-            depth += 1
-        elif tokens[k] == '(':
-            depth -= 1
-            if depth == 0:
-                return k
-    return -1
+class _Frame:
+    """One parenthesised group or CASE block of the statement.
 
-
-def _matching_case(tokens, j):
-    depth = 0
-    for k in range(j, -1, -1):
-        up = tokens[k].upper()
-        if up == 'END':
-            depth += 1
-        elif up == 'CASE':
-            if depth == 0:
-                return k
-            depth -= 1
-    return 0
-
-
-def _column_ending_at(tokens, j):
-    """Name of the column whose expression ends at token j, or None."""
-    if j >= 1 and tokens[j - 1] == '::':
-        j -= 2
-    if j < 0:
-        return None
-    if tokens[j] == ')':
-        start = _matching_open(tokens, j)
-        found = None
-        for k in range(start + 1, j):
-            t = tokens[k]
-            if _is_identifier(t) and tokens[k - 1] != '::' and tokens[k + 1] != '(':
-                found = t
-        return _name(found) if found else None
-    if _is_identifier(tokens[j]):
-        return _name(tokens[j])
-    return None
-
-
-def _column_before(tokens, i):
-    """Column compared with the placeholder at token i, read backwards from it, or None."""
-    j = i - 1
-    while j >= 0:
-        t = tokens[j]
-        up = t.upper()
-        if t in ('(', ',', '%s', '||') or t[0] == "'":
-            j -= 1
-        elif up == 'BINARY' or (up not in _OPERATORS and _is_identifier(t) and tokens[j + 1] == '('):
-            # MySQL's LIKE BINARY %s, or a function around the placeholder: UPPER(%s), ANY(%s)
-            j -= 1
-        elif up in ('ANY', 'ALL', 'SOME') and tokens[j + 1] == '(':
-            j -= 1
-        elif up == 'AND' and j >= 2 and tokens[j - 1] == '%s' and tokens[j - 2].upper() == 'BETWEEN':
-            j -= 2
-        elif up in ('THEN', 'ELSE'):
-            # bulk_update: SET "col" = CASE WHEN ... THEN %s ... END, so the column sits before the CASE.
-            j = _matching_case(tokens, j) - 1
-        else:
-            break
-    if j < 0:
-        return None
-    up = tokens[j].upper()
-    if up == 'FROM' and j >= 2 and tokens[j - 1].upper() == 'DISTINCT':
-        j -= 2
-        if j >= 0 and tokens[j].upper() == 'NOT':
-            j -= 1
-        if j < 0 or tokens[j].upper() != 'IS':
-            return None
-    elif up not in _OPERATORS:
-        return None
-    j -= 1
-    if j >= 0 and tokens[j].upper() == 'NOT':
-        j -= 1
-    if j < 0:
-        return None
-    return _column_ending_at(tokens, j)
-
-
-def _split_group(tokens, open_idx, stop=None):
-    """(elements, end): placeholder indices per comma-separated element of the group opening at open_idx.
-
-    With *stop*, the group starts right at open_idx (no parenthesis) and ends
-    before the first top-level token in *stop*.
+    inherited: the columns the enclosing right-hand side binds to, if any.
+    mode: 'list' (an IN list: each element binds to all of inherited),
+    'tuple' (element i binds to inherited[i]) or 'pass' (everything binds to inherited).
+    op_bind: the columns of an operator seen in this frame, until a boundary.
     """
-    elements = [[]]
-    depth = 0
-    k = open_idx if stop else open_idx + 1
-    while k < len(tokens):
-        t = tokens[k]
-        if t == '(':
-            depth += 1
-        elif t == ')':
-            if depth == 0:
-                return elements, k
-            depth -= 1
-        elif depth == 0 and t == ',':
-            elements.append([])
-        elif depth == 0 and stop and t.upper() in stop:
-            return elements, k
-        elif t == '%s':
-            elements[-1].append(k)
-        k += 1
-    return elements, k
+    __slots__ = ('kind', 'func', 'inherited', 'mode', 'op_bind', 'last_cols', 'elem_cols', 'between')
 
+    def __init__(self, kind='group', func='', inherited=None, mode='pass'):
+        self.kind = kind
+        self.func = func
+        self.inherited = inherited
+        self.mode = mode
+        self.op_bind = None
+        self.last_cols = None
+        self.elem_cols = []
+        self.between = False
 
-def _insert_columns(tokens):
-    """{placeholder token index: column} for the inserted values of an INSERT, or {}."""
-    if not tokens or tokens[0].upper() not in ('INSERT', 'REPLACE'):
-        return {}
-    try:
-        open_idx = tokens.index('(')
-    except ValueError:
-        return {}
-    close = tokens.index(')', open_idx) if ')' in tokens[open_idx:] else len(tokens)
-    names = []
-    element = []
-    for t in tokens[open_idx + 1:close] + [',']:
-        if t == ',':
-            idents = [x for x in element if _is_identifier(x)]
-            names.append(_name(idents[-1]) if idents else None)
-            element = []
-        elif t != '.':
-            element.append(t)
-    out = {}
+    def binding(self):
+        if self.op_bind is not None:
+            return self.op_bind
+        if self.func in _COLUMN_FIRST and self.elem_cols:
+            return [self.elem_cols[0]]
+        if self.inherited is None:
+            return None
+        if self.mode == 'tuple':
+            i = len(self.elem_cols)
+            return [self.inherited[i]] if i < len(self.inherited) else None
+        return self.inherited
 
-    def assign(elements):
-        for pos, phs in enumerate(elements):
-            if pos < len(names):
-                for ph in phs:
-                    out[ph] = names[pos]
+    def end_element(self):
+        self.elem_cols.append(self.last_cols[-1] if self.last_cols else None)
+        self.last_cols = None
+        self.op_bind = None
+        self.between = False
 
-    k = close + 1
-    upper = [t.upper() for t in tokens]
-    if k < len(tokens) and upper[k] == 'VALUES':
-        k += 1
-        while k < len(tokens) and tokens[k] == '(':
-            elements, end = _split_group(tokens, k)
-            assign(elements)
-            k = end + 1
-            if k < len(tokens) and tokens[k] == ',':
-                k += 1
-    elif upper[k:k + 4] == ['SELECT', '*', 'FROM', 'UNNEST'] and k + 4 < len(tokens) and tokens[k + 4] == '(':
-        elements, _ = _split_group(tokens, k + 4)
-        assign(elements)
-    else:
-        while k < len(tokens) and upper[k] == 'SELECT':
-            elements, end = _split_group(tokens, k + 1, stop={'FROM', 'UNION'})
-            assign(elements)
-            k = end
-            while k < len(tokens) and upper[k] not in ('UNION', 'SELECT'):
-                k += 1
-            if upper[k:k + 2] == ['UNION', 'ALL']:
-                k += 2
-            elif k < len(tokens) and upper[k] == 'UNION':
-                k += 1
-    return out
+    def clear(self):
+        self.op_bind = None
+        self.last_cols = None
+        self.between = False
 
 
 def placeholder_columns(sql):
-    """The column each %s placeholder in *sql* binds to, in order; None where it cannot be read."""
+    """The column each %s placeholder in *sql* binds to, in order; None where it cannot be read.
+
+    One left-to-right pass over the tokens, so the cost is linear in the length of the SQL.
+    """
     tokens = _TOKEN.findall(sql)
-    inserted = _insert_columns(tokens)
-    return [inserted[i] if i in inserted else _column_before(tokens, i)
-            for i, t in enumerate(tokens) if t == '%s']
+    frames = [_Frame()]
+    out = []
+    prev = ''
+    prev2 = ''
+    for k, t in enumerate(tokens):
+        frame = frames[-1]
+        up = t.upper()
+        nxt = tokens[k + 1] if k + 1 < len(tokens) else ''
+        if t == '%s':
+            bind = frame.binding()
+            out.append(bind[0] if bind and len(bind) == 1 else None)
+            if prev not in _JSON_PATH:
+                frame.last_cols = None
+        elif t == '(':
+            bind = frame.binding()
+            func = prev.upper() if prev and _is_word(prev) and prev.upper() not in _BOUNDARIES else ''
+            if prev.upper() == 'IN':
+                mode = 'list'
+            elif bind and len(bind) > 1:
+                mode = 'tuple'
+            else:
+                mode = 'pass'
+            if prev2 == '::':
+                kind = 'type'
+            elif func and func != 'IN':
+                kind = 'func'
+            else:
+                kind = 'group'
+            frames.append(_Frame(kind, func, bind, mode))
+        elif t == ')':
+            if len(frames) == 1:
+                frame.clear()
+            else:
+                frames.pop()
+                frame.end_element()
+                cols = frame.elem_cols
+                parent = frames[-1]
+                if frame.kind == 'type':
+                    pass
+                elif frame.kind == 'func':
+                    named = [c for c in cols if c]
+                    parent.last_cols = [named[-1]] if named else None
+                else:
+                    parent.last_cols = cols if any(cols) else None
+        elif up == 'CASE':
+            frames.append(_Frame('case', '', frame.binding(), 'pass'))
+        elif up == 'END' and frame.kind == 'case':
+            frames.pop()
+            frames[-1].last_cols = None
+        elif t == ',':
+            frame.end_element()
+        elif up == 'AND' and frame.between:
+            frame.between = False
+        elif up == 'FROM' and prev.upper() == 'DISTINCT' and prev2.upper() in ('IS', 'NOT'):
+            frame.op_bind = frame.last_cols or [None]
+        elif up in _OPERATORS:
+            frame.op_bind = frame.last_cols or [None]
+            frame.between = up == 'BETWEEN'
+        elif up in _BOUNDARIES:
+            if up in ('WHEN', 'THEN', 'ELSE') and frame.kind == 'case':
+                frame.op_bind = None
+                frame.last_cols = None
+            else:
+                frame.clear()
+        elif prev == '::':
+            pass
+        elif _is_identifier(t) and nxt != '(':
+            frame.last_cols = [_name(t)]
+        prev2, prev = prev, t
+    return out
+
+
+def _is_word(token):
+    return token[0].isalpha() or token[0] == '_'
 
 
 def _encode(value):
@@ -233,25 +207,36 @@ def _encode(value):
     return force_str(value)
 
 
+def _masked(value):
+    """Stand-in for a sensitive value: equal values get equal tags, so repeats can still be told apart."""
+    tag = salted_hmac(_HMAC_SALT, force_str(value), algorithm='sha256').hexdigest()[:8]
+    return {'masked': tag}
+
+
 def capture_params(sql, params):
-    """JSON list for SQLQuery.params: one value per parameter of *sql*, sensitive ones masked.
+    """(JSON list for SQLQuery.params, whether any value was masked) for *params* of *sql*.
 
     None, booleans and numbers keep their JSON type so the display can tell
-    them from strings; everything else is stored as text.
+    them from strings; everything else is stored as text. A value bound to a
+    sensitive column is stored as {"masked": <8 hex chars of an HMAC of it>}.
     """
     values = [_encode(p) for p in params]
+    masked = False
     pattern = sensitive_key_pattern()
     # A column can only match if its name appears somewhere in the SQL, so most queries skip parsing.
     if values and pattern and pattern.search(sql):
         for index, column in enumerate(placeholder_columns(sql)):
             if index < len(values) and column and values[index] is not None and pattern.search(column):
-                values[index] = MASK
-    return json.dumps(values, ensure_ascii=False)
+                values[index] = _masked(values[index])
+                masked = True
+    return json.dumps(values, ensure_ascii=False), masked
 
 
 def _literal(value):
     if value is None:
         return 'NULL'
+    if isinstance(value, dict):
+        return "'%s'" % MASK
     if isinstance(value, (bool, int, float)):
         return str(value)
     return "'%s'" % str(value).replace("'", "''")

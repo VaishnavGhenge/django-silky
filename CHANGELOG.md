@@ -11,17 +11,18 @@ Silk now stores each query as its SQL template with the parameters in a separate
 
 ### Features
 
-- **Masked SQL parameters.** A session lookup was stored as `... WHERE "django_session"."session_key" = 4f2c...`, with the key in clear and unquoted. Silk now stores the template and a JSON list of parameters, and replaces a value with `********************` when the column it binds to matches `SILKY_SENSITIVE_KEYS`: comparisons and `IN` lists in `WHERE`, `SET col = %s` in `UPDATE` (including `bulk_update`), and `INSERT` column lists, by position, for single and bulk inserts. When the column cannot be read from the SQL, the value is stored as is. The SQL pages, request panel, SQL patterns, Hotspots and Compare show the query with the stored values filled in as SQL literals.
+- **Masked SQL parameters.** A session lookup was stored as `... WHERE "django_session"."session_key" = 4f2c...`, with the key in clear and unquoted. Silk now stores the template and a JSON list of parameters, and replaces a value with `********************` when the column it binds to matches `SILKY_SENSITIVE_KEYS`: comparisons (including PostgreSQL's regex operators), `IN` lists and tuples in `WHERE`, and any expression after `SET col =` in `UPDATE` (including `bulk_update`). When the column cannot be read from the SQL, the value is stored as is. Silk does not record `INSERT` statements: Django runs them outside the code path Silk wraps. A masked value is stored as a short HMAC keyed with `SECRET_KEY`, so equal secrets still compare equal, and a query with a masked value is not passed to `EXPLAIN`, whose plan can quote the values. The SQL pages, request panel, SQL patterns, Hotspots and Compare show the query with the stored values filled in as SQL literals.
 - **`SILKY_STORE_SQL_PARAMS`** (default `True`). Set it to `False` to store templates only; the UI then shows `%s` placeholders.
 
 ### Bug Fixes
 
 - **Lookups by string value group into one pattern.** String parameters were inserted without quotes, so the pattern fingerprint kept them, and every session key got its own pattern. Patterns are now hashed from the template.
 - **Duplicate or N+1 is decided on SQL and parameters.** Identical templates with different parameters count as an N+1, the same template with the same parameters as a duplicate.
+- **An invalid regex in `SILKY_SENSITIVE_KEYS` no longer raises in the query path.** A key such as `c++` that does not compile as a regex is matched literally.
 
 ### Upgrade notes
 
-- Pattern history splits at the upgrade: queries recorded before it were hashed from the text with values filled in, so the same query shape appears once for old rows and once for new ones until the old rows are garbage collected.
+- Pattern history splits at the upgrade for queries with string values only: old rows were hashed from text with the string filled in unquoted, so such a query shape appears once for old rows and once for new ones until the old rows are garbage collected. Numeric values, and placeholders in new rows, both fingerprint as `?`, so those patterns carry on.
 - Queries recorded before the upgrade keep any secrets they already stored. Run `python manage.py silk_clear_request_log` to remove them.
 
 ---
