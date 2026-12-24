@@ -14,6 +14,21 @@ details[open] > summary.codeblock__head::before { transform: rotate(45deg); }
 .code--block code { display: block; padding: 10px 12px; font: 12px/1.6 var(--mono); background: none; }
 .code--block .hljs { padding: 10px 12px; background: none; font-size: 12px; }
 
+// Bodies (components/body.js): one row per line, with a fold button in the margin of a JSON block.
+.body__text { max-height: none; }
+[data-body] h2 { margin-right: auto; }
+[data-body] .codeblock__head .btn { margin-left: 0; }
+.bl { display: block; position: relative; min-height: 1.6em; }
+[data-body] .bl { padding-left: 14px; }
+.bl__fold { position: absolute; left: -6px; top: 0; width: 20px; height: 1.6em; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 4px; }
+.bl__fold::before { content: ""; position: absolute; left: 6px; top: 6px; width: 5px; height: 5px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); }
+.bl__fold[aria-expanded="true"]::before { transform: rotate(45deg); top: 5px; }
+.bl__fold:hover { background: var(--row-hover); }
+.bl__count { margin: 0 6px; padding: 0 6px; border-radius: 4px; background: var(--track); color: var(--text-2); font: 11px var(--sans); }
+.j-key { color: var(--code-attr); } .j-str { color: var(--code-string); } .j-num { color: var(--code-number); } .j-lit { color: var(--code-keyword); }
+.body__foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.body__foot[hidden] { display: none; }
+
 .kv { display: grid; grid-template-columns: minmax(140px, max-content) minmax(0, 1fr); margin: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; font-size: 12px; }
 .kv dt, .kv dd { margin: 0; padding: 6px 10px; border-bottom: 1px solid var(--border); }
 .kv dt { font: 600 11.5px var(--mono); color: var(--muted); text-transform: uppercase; background: var(--surface-2); }

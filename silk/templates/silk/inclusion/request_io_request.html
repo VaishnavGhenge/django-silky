@@ -1,6 +1,6 @@
 {# What was sent: parameters and body first, headers folded unless they are all there is. #}
 {% url 'silk:raw' silk_request.pk as raw_url %}
     {% if query_params %}{% include 'silk/inclusion/code_block.html' with title='Query parameters' id='b-query' text=query_params lang='json' %}{% endif %}
-    {% if silk_request.raw_body or silk_request.body %}{% include 'silk/inclusion/body_block.html' with title='Request body' id='b-req' body=silk_request.body|default:silk_request.raw_body original_url=raw_url|add:'?typ=request&subtyp=raw' %}{% endif %}
+    {% if silk_request.raw_body or silk_request.body %}{% include 'silk/inclusion/body_block.html' with title='Request body' id='b-req' body=silk_request.body|default:silk_request.raw_body base_url=raw_url|add:'?typ=request' %}{% endif %}
     {% if query_params or silk_request.raw_body or silk_request.body %}{% include 'silk/inclusion/headers_table.html' with title='Request headers' headers=silk_request.headers %}
     {% else %}{% include 'silk/inclusion/headers_table.html' with title='Request headers' headers=silk_request.headers open=in_tab %}{% endif %}
