@@ -14,7 +14,6 @@ SQL_SORTS = {
     'max': lambda p: -p['max'],
     'p95': lambda p: -p['p95'],
 }
-TABLES_SHOWN = 5
 SQL_TYPES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE']
 
 
@@ -54,9 +53,7 @@ class SQLPatternsView(View):
         for p in rows:
             p['bar'] = max(2, round(p['total'] / top * 100))
         table_rows = sql_patterns.tables(all_patterns)
-        table_top = table_rows[0]['total'] if table_rows else 1
         for t in table_rows:
-            t['bar'] = round(t['total'] / table_top * 100) if table_top else 0
             t['share'] = t['total'] / total_ms * 100 if total_ms else 0
 
         # Current filters as a query string, so row and close links keep them.
@@ -76,8 +73,7 @@ class SQLPatternsView(View):
                 'slowest': max(all_patterns, key=lambda p: p['p95']) if all_patterns else None,
                 'selects': sum(1 for p in all_patterns if p['type'] == 'SELECT'),
             },
-            'tables': table_rows[:TABLES_SHOWN],
-            'more_tables': max(0, len(table_rows) - TABLES_SHOWN),
+            'tables': table_rows,
             'types': [{'name': t, 'count': sum(1 for p in all_patterns if p['type'] == t)} for t in SQL_TYPES],
             'f': {'q': q, 'type': typ, 'table': table, 'repeating': repeating, 'slow': slow, 'sort': sort},
             'slow_pattern_ms': sql_patterns.SLOW_PATTERN_MS,

@@ -118,17 +118,16 @@ def app_path(value):
 
 @register.filter
 @stringfilter
-def path_dir(value):
-    """Directory part of a path, with a trailing slash ('' when there is none)."""
-    head, sep, _ = value.rpartition('/')
-    return head + sep
+def path_name(value):
+    """File name part of a path."""
+    return value.rpartition('/')[2]
 
 
 @register.filter
 @stringfilter
-def path_name(value):
-    """File name part of a path."""
-    return value.rpartition('/')[2]
+def path_tail(value):
+    """File name with its folder: 'catalog/views.py'."""
+    return '/'.join(value.split('/')[-2:])
 
 
 spacify.needs_autoescape = True
@@ -162,6 +161,12 @@ def dur(ms):
 def sql_type(sql):
     from silk.utils.sql_patterns import sql_type
     return sql_type(sql)
+
+
+@register.filter
+def brief_sql(sql):
+    from silk.utils.sql_patterns import brief_sql
+    return brief_sql(sql)
 
 
 @register.filter

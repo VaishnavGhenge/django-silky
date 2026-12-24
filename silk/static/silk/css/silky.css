@@ -2203,6 +2203,28 @@ kbd {
     min-width: 0;
     font-size: inherit;
   }
+  .reqs.rowcards td + td {
+    order: 2;
+  }
+  .reqs.rowcards td:has(.timebar) {
+    order: 1;
+    flex: 0 0 100%;
+  }
+  .reqs.rowcards .timecell:has(.timebar) {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .reqs.rowcards .timebar {
+    flex: 1;
+    width: auto;
+    margin: 0;
+    justify-content: flex-start;
+  }
+  .reqs.rowcards .timebar i {
+    margin-left: 0;
+  }
   .reqs.rowcards td[data-label]::before {
     content: attr(data-label);
     margin-right: 5px;
@@ -2991,70 +3013,48 @@ button.th-sort {
   font-weight: 400;
 }
 
-.tcard {
-  margin-bottom: 14px;
+.menu__list.tmenu {
+  width: 440px;
 }
 
-.tbars {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.tbar {
+.menu__list.tmenu button {
   display: grid;
-  grid-template-columns: 170px minmax(0, 1fr) 80px 44px;
+  grid-template-columns: minmax(0, 1fr) 90px 42px;
   gap: 12px;
-  align-items: center;
-  width: 100%;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  cursor: pointer;
-  text-align: left;
-  font-size: 12px;
-  color: var(--text);
 }
 
-.tbar:hover {
-  background: var(--row-hover);
-}
-
-.tbar.is-on {
-  background: var(--row-active);
-}
-
-.tbar code {
-  font: 600 12px var(--mono);
-  white-space: nowrap;
+.tmenu code {
+  font: 500 12px var(--mono);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.tbar__track {
-  height: 10px;
-  border-radius: 999px;
+.tmenu__track {
+  height: 6px;
+  border-radius: 3px;
   background: var(--track);
   overflow: hidden;
 }
 
-.tbar__track i {
+.tmenu__track i {
   display: block;
   height: 100%;
-  border-radius: 999px;
-  background: var(--brand);
+  min-width: 2px;
+  border-radius: 3px;
+  background: var(--bar-sql);
 }
 
-.tbar__ms {
-  font: 600 12px var(--mono);
-  text-align: right;
-}
-
-.tbar__pct {
+.tmenu__pct {
   font: 12px var(--mono);
   color: var(--muted);
   text-align: right;
+}
+
+.tmenu__key {
+  grid-column: 2/-1;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .hist {
@@ -3205,31 +3205,6 @@ a.group:hover {
   color: var(--warn);
 }
 
-.hot__loc {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  color: var(--link) !important;
-}
-
-.loc {
-  font: 500 13px var(--mono);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hot__code {
-  display: block;
-  font: 12px/1.4 var(--mono);
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 2px;
-}
-
 .reqs tbody tr.is-open {
   background: var(--row-active);
   box-shadow: inset 3px 0 0 var(--nav);
@@ -3248,12 +3223,6 @@ a.group:hover {
   }
 }
 @media (max-width: 760px) {
-  .tbar {
-    grid-template-columns: 110px minmax(0, 1fr) 64px;
-  }
-  .tbar__pct {
-    display: none;
-  }
   .page .tablewrap {
     overflow-x: auto;
   }
@@ -3266,6 +3235,54 @@ a.group:hover {
   min-width: 0;
 }
 
+.pat__brief {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 12px/1.4 var(--mono);
+  color: var(--muted);
+}
+
+.pat--line {
+  display: flex;
+}
+
+.pat--line code {
+  flex: 0 1 auto;
+}
+
+.has-detail .filters .sep {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .filters:has(.tmenu) .sep {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .pat--line {
+    flex-wrap: wrap;
+  }
+  .pat--line .pat__brief {
+    flex-basis: 100%;
+  }
+  .filters:has(.tmenu) {
+    position: relative;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .menu:has(.tmenu) {
+    position: static;
+  }
+  .menu__list.tmenu {
+    left: 16px;
+    top: 38px;
+    width: calc(100vw - 32px);
+  }
+}
 .pat code {
   min-width: 0;
   overflow: hidden;
@@ -3273,29 +3290,8 @@ a.group:hover {
   white-space: nowrap;
 }
 
-.pat .flag, .pat .sqltype, .hot__loc .flag {
+.pat .flag, .pat .sqltype {
   flex: none;
-}
-
-.loc {
-  display: inline-flex;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.loc__dir {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  opacity: 0.75;
-  direction: rtl;
-  text-align: left;
-}
-
-.loc b {
-  flex: none;
-  font-weight: 600;
 }
 
 td.is-warn {
