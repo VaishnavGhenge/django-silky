@@ -59,40 +59,28 @@
 
     {% if not ep and endpoints %}
     <h2 class="h3 h3--row">Endpoints<span class="muted small">biggest p95 regressions first</span></h2>
-    <div class="tablewrap">
-        <table class="reqs">
-            <thead><tr><th>Endpoint</th><th class="num c-80">A</th><th class="num c-80">B</th><th class="num c-90">A p95</th><th class="num c-90">B p95</th><th class="num c-140">Change</th><th class="num c-130">Queries/req</th></tr></thead>
-            <tbody>
-            {% for e in endpoints|slice:":100" %}
-            <tr>
-                <td class="c-path-cell"><a class="row-link path" href="{{ e.link }}" title="Compare only this endpoint">{{ e.key }}</a></td>
-                <td class="num mono">{{ e.a.n|default:"·" }}</td>
-                <td class="num mono">{{ e.b.n|default:"·" }}</td>
-                <td class="num mono">{% if e.a.n %}{{ e.a.p95|dur }}{% else %}·{% endif %}</td>
-                <td class="num mono">{% if e.b.n %}{{ e.b.p95|dur }}{% else %}·{% endif %}</td>
-                <td class="num">{% if e.kind == 'new' %}<span class="kind kind--new">only in B</span>{% elif e.kind == 'gone' %}<span class="kind kind--gone">only in A</span>{% else %}<span class="delta {{ e.change.cls }}">{{ e.change.text }}</span>{% endif %}</td>
-                <td class="num mono">{% if e.a.n %}{{ e.a.q|floatformat:"1" }}{% else %}·{% endif %} → {% if e.b.n %}{{ e.b.q|floatformat:"1" }}{% else %}·{% endif %}</td>
-            </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
+    {% if moved %}{% include 'silk/inclusion/compare_endpoints.html' with rows=moved|slice:":100" %}{% endif %}
+    {% if steady %}
+    <details class="cmpsteady"{% if not moved %} open{% endif %}>
+        <summary>{{ steady|length }} endpoint{{ steady|length|pluralize }} moved less than {{ steady_pct }}% or {{ steady_ms }} ms</summary>
+        {% include 'silk/inclusion/compare_endpoints.html' with rows=steady|slice:":100" %}
+    </details>
+    {% endif %}
     {% endif %}
 
     <h2 class="h3 h3--row">Query patterns<span class="muted small">calls per request, largest time change first</span></h2>
     <div class="tablewrap">
-        <table class="reqs">
-            <thead><tr><th>Pattern</th><th class="num c-110">A calls/req</th><th class="num c-110">B calls/req</th><th class="num c-140">Time/req change</th></tr></thead>
+        <table class="reqs cmplist">
+            <thead><tr><th>Pattern</th><th class="num c-160">Calls/req</th><th class="num c-140">Time/req change</th></tr></thead>
             <tbody>
             {% for p in patterns %}
             <tr class="diff">
                 <td class="c-path-cell"><a class="pat" href="{% url 'silk:sql' %}?p={{ p.pattern_hash }}"><span class="sqltype t-{{ p.type }}">{{ p.type }}</span><code>{{ p.table|default:"·" }}</code></a><div class="pat__sql">{{ p.sql|truncatechars:160 }}</div></td>
-                <td class="num mono">{{ p.a|floatformat:"1" }}</td>
-                <td class="num mono">{{ p.b|floatformat:"1" }}</td>
-                <td class="num"><span class="delta {{ p.change.cls }}">{{ p.change.text }}</span></td>
+                <td class="num mono" data-label="Calls/req">{{ p.a|floatformat:"1" }} → {{ p.b|floatformat:"1" }}</td>
+                <td class="num" data-label="Time/req"><span class="delta {{ p.change.cls }}">{{ p.change.text }}</span></td>
             </tr>
             {% empty %}
-            <tr><td colspan="4"><div class="empty">No query pattern changed by more than 0.1 calls per request.</div></td></tr>
+            <tr><td colspan="3"><div class="empty">No query pattern changed by more than 0.1 calls per request.</div></td></tr>
             {% endfor %}
             </tbody>
         </table>

@@ -38,11 +38,10 @@
 .cfg__def { color: var(--muted); text-align: right; font-family: var(--mono); font-size: 11px; }
 .cfg__row.is-risk .cfg__val, .cfg__risk { color: var(--bad); }
 .cfg__risk { grid-column: 1 / -1; font-size: 12px; }
-.cfg__retention { margin: 10px 0 0; }
-.datastats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
-.datastats div { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
-.datastats b { display: block; font: 600 18px var(--mono); }
-.datastats span { font-size: 12px; color: var(--muted); }
+.fold { margin-top: 12px; }
+.fold > summary, .cmpsteady > summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.fold[open] > summary, .cmpsteady[open] > summary { margin-bottom: 10px; }
+.sec .silky-rows { margin-top: 10px; }
 
 .dialog { width: min(460px, calc(100% - 32px)); padding: 18px 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
 .dialog::backdrop { background: rgba(5, 20, 14, .45); }
@@ -72,7 +71,7 @@
   .settings__nav { display: none; }
 }
 @media (max-width: 760px) {
-  .thr, .datastats { grid-template-columns: minmax(0, 1fr); }
+  .thr { grid-template-columns: minmax(0, 1fr); }
   .pathmap { grid-template-columns: minmax(0, 1fr); }
   .pathmap__arrow { display: none; }
   .cfg__row { grid-template-columns: minmax(0, 1fr) auto; }

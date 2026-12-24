@@ -57,14 +57,15 @@ def _recording_context():
                      'changed': value != default, 'risk': _risk(key, config)})
     risks = [r for r in rows if r['risk']]
     fix = ''.join(f'{r["key"]} = {RECOMMENDED[r["key"]]!r}\n' for r in risks if r['key'] in RECOMMENDED)
-    return {'recording': rows, 'risks': risks, 'recommended': fix}
+    # A risky value is listed even when it is the default.
+    shown = sorted((r for r in rows if r['changed'] or r['risk']), key=lambda r: not r['risk'])
+    return {'changed': shown, 'unchanged': [r for r in rows if r not in shown], 'risks': risks, 'recommended': fix}
 
 
 def _data_context():
     oldest = Request.objects.order_by('start_time').values_list('start_time', flat=True).first()
     tb = SQLQuery.objects.exclude(code_location='').values_list('traceback', flat=True).first()
-    return {'data': {'requests': Request.objects.count(), 'queries': SQLQuery.objects.count(),
-                     'profiles': Profile.objects.count(), 'oldest': oldest},
+    return {'data': {'requests': Request.objects.count(), 'profiles': Profile.objects.count(), 'oldest': oldest},
             'sample_frame': app_frame(tb) if tb else None}
 
 

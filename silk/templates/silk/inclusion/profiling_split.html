@@ -153,12 +153,8 @@
                 <a role="button" href="{{ request.path }}?tab=cprofile&amp;c={{ r.pk }}&amp;cs=tottime" hx-get="{{ request.path }}?tab=cprofile&amp;c={{ r.pk }}&amp;cs=tottime" hx-target="#split" hx-swap="outerHTML" aria-pressed="{% if c.sort == 'tottime' %}true{% else %}false{% endif %}">Own time</a>
             </div>
             <div class="fnlist">
-                {% for f in c.rows|slice:":150" %}
-                <div class="fn"><div class="fn__bar" style="width:{{ f.bar|floatformat:'1u' }}%"></div>
-                    <div class="fn__row"><span class="fn__name">{{ f.name }}</span><span class="fn__file">{% if f.file %}{{ f.file|app_path }}:{{ f.line }}{% endif %}</span><span class="fn__calls">{{ f.ncalls }}×</span><span class="fn__ms">{{ f.value|dur }}</span></div>
-                </div>
-                {% empty %}<p class="muted">The output could not be parsed. <a href="{% url 'silk:cprofile' request_id=r.pk %}">See the raw output.</a></p>
-                {% endfor %}
+                {% if c.rows %}{% include 'silk/inclusion/cprofile_list.html' with rows=c.rows %}
+                {% else %}<p class="muted">The output could not be parsed. <a href="{% url 'silk:cprofile' request_id=r.pk %}">See the raw output.</a></p>{% endif %}
             </div>
         </div>
     </aside>

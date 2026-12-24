@@ -1,0 +1,5 @@
+{% load silk_filters %}{% for f in rows %}
+<div class="fn"><div class="fn__bar" style="width:{{ f.bar|floatformat:'1u' }}%"></div>
+    <div class="fn__row"><span class="fn__name">{{ f.name }}</span><span class="fn__file">{% if f.file %}<bdi>{{ f.file|app_path }}:{{ f.line }}</bdi>{% endif %}</span><span class="fn__calls">{{ f.ncalls }}×</span><span class="fn__ms">{{ f.value|dur }}</span></div>
+</div>
+{% endfor %}

@@ -1,11 +1,11 @@
 {% load l10n %}{% localize off %}<div id="cmp-rows" class="tablewrap">
-    <table class="reqs">
+    <table class="reqs cmplist">
         <thead><tr><th>Endpoint</th><th class="num c-90">Requests</th><th class="c-160"></th></tr></thead>
         <tbody>
         {% for e in endpoints %}
         <tr>
             <td class="c-path-cell"><a class="row-link path" href="{% url 'silk:compare_requests' a_id=e.a b_id=e.b %}">{{ e.key }}</a></td>
-            <td class="num mono">{{ e.count }}</td>
+            <td class="num mono" data-label="Requests">{{ e.count }}</td>
             <td class="num"><span class="linkish">Compare newest two →</span></td>
         </tr>
         {% empty %}

@@ -2,12 +2,10 @@
 <tr class="diff diff--{{ d.kind }}">
     <td class="c-path-cell"><a class="pat" href="{% url 'silk:sql' %}?p={{ d.pattern_hash }}"><span class="sqltype t-{{ d.type }}">{{ d.type }}</span><code>{{ d.table|default:"·" }}</code></a>
         <div class="pat__sql">{{ d.sql|truncatechars:160 }}</div></td>
-    <td class="num mono">{{ d.a|default:"·" }}</td>
-    <td class="num mono">{{ d.b|default:"·" }}</td>
-    <td class="num mono">{% if d.a %}{{ d.ams|dur }}{% else %}·{% endif %}</td>
-    <td class="num mono">{% if d.b %}{{ d.bms|dur }}{% else %}·{% endif %}</td>
-    <td><span class="kind kind--{{ d.kind }}">{% if d.kind == 'new' %}new in B{% elif d.kind == 'gone' %}gone in B{% elif d.kind == 'more' %}more calls{% elif d.kind == 'fewer' %}fewer calls{% else %}same{% endif %}</span></td>
+    <td class="num mono" data-label="Calls">{{ d.a }} → {{ d.b }}</td>
+    <td class="num mono" data-label="Time">{% if not d.a %}{{ d.bms|dur }}{% elif not d.b %}{{ d.ams|dur }}{% else %}{{ d.ams|dur }} → {{ d.bms|dur }}{% endif %}</td>
+    <td class="num"><span class="kind kind--{{ d.kind }}">{% if d.kind == 'new' %}only in B{% elif d.kind == 'gone' %}only in A{% elif d.kind == 'more' %}more calls{% elif d.kind == 'fewer' %}fewer calls{% else %}same{% endif %}</span></td>
 </tr>
 {% empty %}
-<tr><td colspan="6"><div class="empty">Both requests ran the same queries the same number of times.</div></td></tr>
+<tr><td colspan="4"><div class="empty">Both requests ran the same queries the same number of times.</div></td></tr>
 {% endfor %}

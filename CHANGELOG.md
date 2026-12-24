@@ -15,6 +15,7 @@ Silk now stores each query as its SQL template with the parameters in a separate
 - **`manage.py silk`, a command line for coding agents.** Ten read-only commands (`overview`, `requests`, `request`, `patterns`, `pattern`, `hotspots`, `hotspot`, `query`, `compare`, `profile`) print the recorded data as JSON. SQL is printed without its values unless `--show-values` is passed; headers and bodies are never printed.
 - **Each page has one focus.** The request page starts with where the time went (SQL against the rest, and the usual time), then the likely fix, then bodies; headers are folded, and curl, the test client call and the query-count test are in one Copy menu. Single queries are listed only when they take 5% of the request or more. Summary starts with "Fix these first" and folds its two distribution charts. Requests and SQL start with one line of totals instead of tiles. Profiling opens on cProfile when no code blocks were recorded.
 - **Bodies fold and load in parts.** JSON objects and lists collapse one by one or all at once. Long bodies show their first 60 lines with a "Show more" button. Values are shown as recorded: `10.0` stays `10.0` and large ids are not rounded.
+- **Compare, Settings and the detail pages follow the same rule.** Compare lists the endpoints whose p95 moved by at least 5% and 5 ms, and folds the rest. The SQL query page folds library frames in the traceback. Settings lists risky and changed values first and folds the defaults. The cProfile page shows 25 functions before the fold.
 - **`SILKY_STORE_SQL_PARAMS`** (default `True`). Set it to `False` to store templates only; the UI then shows `%s` placeholders.
 
 ### Bug Fixes
@@ -27,6 +28,9 @@ Silk now stores each query as its SQL template with the parameters in a separate
 - **Long bodies no longer stretch the request page.** A curl command or a one-line body wider than the window widened every card on the page; it now scrolls inside its own card.
 - **JSON bodies are always indented, in one card.** Masking stored request bodies on one line although the page said "formatted". The request page formats the body when it shows it, so requests recorded earlier are indented too. The original text is behind the Raw button.
 - **Raw response bodies are shown as text.** The request page and the raw page printed them as `b'...'`. They are decoded with the charset of the response, or UTF-8.
+- **Compare tables are readable on a phone.** The phone layout of the Requests list was applied to them, so values landed in the wrong place and the change column was cut off.
+- **Compare names the older and the newer request.** Side A was always labelled "before", also when it was the newer one.
+- **cProfile file paths keep their leading slash in place.** `/srv/shop/views.py:14` was shown as `srv/shop/views.py:14/`.
 - **Charts and links work in every locale.** With a decimal-comma language such as Dutch, German or French, or with `USE_THOUSAND_SEPARATOR`, Silk wrote `left:50,5%` and `?b=1,234` into its pages: chart dots collapsed into a corner, bars were empty, and links to a code block or editor line above 999 were wrong.
 - **An invalid regex in `SILKY_SENSITIVE_KEYS` no longer raises in the query path.** A key such as `tok(en` that does not compile as a regex is matched literally.
 

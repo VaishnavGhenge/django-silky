@@ -24,7 +24,9 @@ class ProfilingDetailView(View):
         file_path = profile.file_path
         line_num = profile.line_num
 
-        context['profile'] = profile
+        sql_ms, total_ms = profile.time_spent_on_sql_queries, profile.time_taken or 0
+        context.update(profile=profile, queries=profile.queries.count(), sql_ms=sql_ms, other_ms=max(0, total_ms - sql_ms),
+                       sql_pct=min(100, sql_ms / total_ms * 100) if total_ms else 0)
         context['file_path'] = file_path
         context['line_num'] = line_num
         context['file_column'] = 5
@@ -34,6 +36,6 @@ class ProfilingDetailView(View):
         if file_path and line_num:
             context.update(_code_context(file_path, line_num, profile.end_line_num))
             if not context['code']:
-                context['code_error'] = file_path + ' could not be read on this host.'
+                context['code_error'] = 'The source could not be read on this host.'
 
         return render(request, 'silk/profile_detail.html', context)

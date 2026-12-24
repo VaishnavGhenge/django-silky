@@ -15,6 +15,7 @@
 
 .timesum { margin-bottom: 18px; }
 .timesum__head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 10px; font-size: 13px; }
+.timesum__head.lead { margin: 8px 0 0; }
 .timesum__total { font: 600 28px/1.1 var(--mono); letter-spacing: -.02em; }
 .split__bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--track); }
 .split__bar i { display: block; height: 100%; }
