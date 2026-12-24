@@ -1,5 +1,20 @@
 # Migrating from django-silk to django-silky
 
+## Upgrading to django-silky 1.8.0: two new migrations
+
+**What changed.** Silk now stores each query as its SQL template, with the parameters in a separate `params` column, and masks parameters bound to sensitive columns. `silk.0012_sqlquery_params` adds that column. `silk.0011_backfill_sqlquery_pattern_location` takes over the backfill that 0010 used to do, in batches that each commit on their own.
+
+**What to do.** Run the migrations after upgrading:
+
+```bash
+python manage.py migrate silk
+```
+
+- **From 1.7.x:** both are quick. 0011 skips every query 1.7 already processed, and 0012 adds one nullable column without a backfill.
+- **From 1.6 or older, or from django-silk:** 0011 reads every recorded query once. It no longer locks `silk_sqlquery` for the whole run.
+
+**Old recordings keep what they stored.** Queries recorded before the upgrade can still contain session keys or other secrets in clear text. Run `python manage.py silk_clear_request_log` to remove them.
+
 ## Upgrading to django-silky 1.7.0: one new migration
 
 **What changed.** 1.7.0 rebuilds the interface and adds the SQL, Hotspots and Compare pages. To group queries by shape and by calling line in the database, migration `silk.0010_sqlquery_pattern_location` adds two columns to `silk_sqlquery` (`pattern_hash` and `code_location`), two composite indexes, and fills both columns for queries already recorded.
@@ -39,8 +54,8 @@ SILKY_AUTHORISATION = False
 
 `django-silky` is a **drop-in replacement** for `django-silk`. It uses the
 same Django app label (`silk`) and carries upstream's migrations (0001 to
-0009) unchanged. It adds one of its own, 0010, which adds two columns and two
-indexes to `silk_sqlquery`. Switching does not drop or move any existing
+0009) unchanged. It adds three of its own, 0010 to 0012, which add three columns
+and two indexes to `silk_sqlquery`. Switching does not drop or move any existing
 table, and all recorded requests, SQL queries and profiles are kept.
 
 ---
@@ -49,13 +64,13 @@ table, and all recorded requests, SQL queries and profiles are kept.
 
 | django-silk version | Compatible with django-silky? | Notes |
 |---|---|---|
-| 5.6.x (latest) | ✅ Yes | Run `migrate silk` (applies 0010) |
-| 5.0 to 5.5 | ✅ Yes | Run `migrate silk` (applies 0009 if missing, then 0010) |
+| 5.6.x (latest) | ✅ Yes | Run `migrate silk` (applies 0010 to 0012) |
+| 5.0 to 5.5 | ✅ Yes | Run `migrate silk` (applies 0009 if missing, then 0010 to 0012) |
 | < 5.0 | ✅ Yes | Run `migrate silk` (applies every missing migration) |
 
 > **Baseline:** `django-silky` is synced with `django-silk` through 5.6.0 and
-> its later master (commit `d273516`). Its schema is upstream's plus the two
-> columns from migration 0010.
+> its later master (commit `a501655`). Its schema is upstream's plus the three
+> columns from migrations 0010 and 0012.
 
 ---
 
@@ -84,7 +99,7 @@ table, and all recorded requests, SQL queries and profiles are kept.
    ```
 
 3. **Run the migrations.** django-silky keeps the app label (`silk`) and
-   upstream's migration files, and adds 0010:
+   upstream's migration files, and adds 0010 to 0012:
 
    ```bash
    python manage.py migrate silk
@@ -109,7 +124,7 @@ table, and all recorded requests, SQL queries and profiles are kept.
 
 Same steps as above. django-silky carries the full set of upstream
 migrations, so `migrate silk` applies whatever an older install is missing,
-then 0010.
+then 0010 to 0012.
 
 ---
 
@@ -138,8 +153,9 @@ pip uninstall django-silky
 pip install django-silk
 ```
 
-The two columns added by migration 0010 have a database default, so
-django-silk keeps recording after a downgrade even with them in place. To
+The added columns have a database default or allow NULL, so django-silk keeps
+recording after a downgrade even with them in place. Queries recorded by 1.8.0
+or later show `%s` in django-silk, because it does not read `params`. To
 remove them and return to upstream's schema, migrate back before swapping:
 
 ```bash
@@ -165,13 +181,13 @@ After switching, spot-check a few things in the `/silk/` UI:
 ## Frequently asked questions
 
 **Do I need to run `manage.py migrate` when switching?**
-Yes, once: `python manage.py migrate silk` applies migration 0010, which
-django-silk does not have.
+Yes, once: `python manage.py migrate silk` applies migrations 0010 to
+0012, which django-silk does not have.
 
 **Does django-silky add new migrations?**
-One so far: 0010 adds `pattern_hash` and `code_location` to `silk_sqlquery`,
-with indexes, for the SQL and Hotspots pages. Any later ones will be listed
-here.
+Three so far. 0010 adds `pattern_hash` and `code_location` to `silk_sqlquery`,
+with indexes, for the SQL and Hotspots pages. 0011 fills them for queries
+already recorded. 0012 adds `params`. Any later ones will be listed here.
 
 **Can I use django-silky and django-silk at the same time?**
 No — both install under the `silk` app label, so only one can be installed

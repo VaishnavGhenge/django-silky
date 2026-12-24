@@ -12,7 +12,7 @@
 
 It records the same data as django-silk (requests and responses, SQL queries, code profiles, dynamic profiling) and adds a rebuilt interface aimed at one question: what should I fix first? It groups queries by shape and by the line of your code that ran them, flags N+1 patterns with a likely fix, compares two requests or two time ranges, and filters without reloading the page. JavaScript per page is 20 to 78 KB, against 0.7 to 2.4 MB in django-silk ([benchmarks](benchmarks/README.md)).
 
-<img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/demo.gif" alt="Opening an N+1 suspect: the request panel names the calling line and suggests select_related, then the SQL and Hotspots pages" width="840"/>
+<img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/demo.gif" alt="Opening an N+1 suspect: the request panel names the calling line and suggests select_related, then the SQL and Hotspots pages show the same fix" width="840"/>
 
 ---
 
@@ -21,11 +21,11 @@ It records the same data as django-silk (requests and responses, SQL queries, co
 | | django-silk | django-silky |
 |---|---|---|
 | Requests list | Slide-out filter form, full page reload per change | Filter chips with counts, top bar search, updates in place; requests open in a side panel |
-| Request detail | Tables of fields | Overview with SQL versus Python time, N+1 and duplicate detection, a likely fix at the calling line, copyable curl and query-count tests |
-| SQL across requests | Per request only | **SQL** page: every query grouped by shape, with p95, DB time per table and the requests that run it |
+| Request detail | Tables of fields | Where the time went, then one list of what to look at first: N+1 and duplicate queries with a likely fix at the calling line, slow queries, slow code blocks; copyable curl and query-count tests |
+| SQL across requests | Per request only | **SQL** page: every query grouped by shape, with p95, a filter by table with its share of DB time, and the requests that run it |
 | Where queries come from | Stack trace per query | **Hotspots** page: lines of your code ranked by the DB time they cause, loops flagged |
 | Summary | Counts and top-N tables | Latency over time, endpoints to fix first with the reason, scatter and heatmap per endpoint |
-| Profiling | List of profiles | Grouped into code blocks; cProfile as a sortable function list; call graph loads on demand |
+| Profiling | List of profiles | Grouped into code blocks; cProfile as a flame graph with a sortable function list; call graph loads on demand |
 | Comparison | None | **Compare** two requests, or two time ranges such as before and after a deploy |
 | Settings | Clear data | Theme and accent, editor links with path mapping, slow and N+1 thresholds, recording config with risk notes |
 | Command line | Clear and garbage-collect commands | `manage.py silk` prints requests, SQL, hotspots and comparisons as JSON for coding agents |
@@ -38,24 +38,24 @@ It records the same data as django-silk (requests and responses, SQL queries, co
 
 <table>
 <tr>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/summary.png" alt="Summary page" width="420"/><br/><sub><b>Summary</b>: latency over time, the endpoints to fix first and why, status codes, and where the time goes</sub></td>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/request-panel.png" alt="Requests list with a request open in the side panel" width="420"/><br/><sub><b>Request panel</b>: opens beside the list; duplicate query found with the calling line and a likely fix</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/summary.png" alt="Summary page" width="420"/><br/><sub><b>Summary</b>: latency over time, the endpoints to fix first and why, status codes, and where the time goes</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/request-panel.png" alt="Requests list with a request open in the side panel" width="420"/><br/><sub><b>Request panel</b>: opens beside the list; an N+1 found with the calling line and a likely fix</sub></td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/sql-patterns.png" alt="SQL page with a pattern open" width="420"/><br/><sub><b>SQL</b>: every query grouped by shape, DB time per table, and an N+1 pattern with the line that runs it</sub></td>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/hotspots.png" alt="Hotspots page with a code line open" width="420"/><br/><sub><b>Hotspots</b>: lines of app code ranked by the DB time they cause</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/sql-patterns.png" alt="SQL page with a pattern open" width="420"/><br/><sub><b>SQL</b>: every query grouped by shape, one line each, and an N+1 pattern with the line that runs it</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/hotspots.png" alt="Hotspots page with a code line open" width="420"/><br/><sub><b>Hotspots</b>: lines of app code ranked by the DB time they cause</sub></td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/requests.png" alt="Requests list" width="420"/><br/><sub><b>Requests</b>: headline numbers, filter chips with counts, N+1 flags per row</sub></td>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/profiling.png" alt="Profiling page with a code block open" width="420"/><br/><sub><b>Profiling</b>: profiles grouped into code blocks, with the spread and the slowest runs</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/requests.png" alt="Requests list" width="420"/><br/><sub><b>Requests</b>: totals in one line, filter chips with counts, N+1 flags per row</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/profiling.png" alt="Profiling page with a code block open" width="420"/><br/><sub><b>Profiling</b>: profiles grouped into code blocks, with every run over time and the slowest runs</sub></td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/compare.png" alt="Compare two time ranges" width="420"/><br/><sub><b>Compare</b>: two time ranges, with the verdict and per-endpoint changes</sub></td>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/settings.png" alt="Settings page" width="420"/><br/><sub><b>Settings</b>: editor links with path mapping, thresholds, appearance and recording config</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/compare.png" alt="Compare two time ranges" width="420"/><br/><sub><b>Compare</b>: two time ranges, with the verdict and per-endpoint changes</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/settings.png" alt="Settings page" width="420"/><br/><sub><b>Settings</b>: editor links with path mapping, thresholds, appearance and recording config</sub></td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/summary-dark.png" alt="Summary page in dark theme" width="420"/><br/><sub><b>Dark theme</b>: system, light or dark, with four accents</sub></td>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/command-palette.png" alt="Command palette over the requests list" width="420"/><br/><sub><b>Command palette</b>: Ctrl/Cmd+K to jump anywhere</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/summary-dark.png" alt="Summary page in dark theme" width="420"/><br/><sub><b>Dark theme</b>: system, light or dark, with four accents</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/command-palette.png" alt="Command palette over the requests list" width="420"/><br/><sub><b>Command palette</b>: Ctrl/Cmd+K to jump anywhere</sub></td>
 </tr>
 </table>
 
@@ -64,8 +64,8 @@ It records the same data as django-silk (requests and responses, SQL queries, co
 ## Migrating from django-silk
 
 `django-silky` is a drop-in replacement: same app label (`silk`), upstream's
-migrations unchanged, and your recorded data is kept. It adds one migration
-of its own (0010, two columns and two indexes on `silk_sqlquery`), so run
+migrations unchanged, and your recorded data is kept. It adds three migrations
+of its own (0010 to 0012: three columns and two indexes on `silk_sqlquery`), so run
 `migrate` once after switching.
 
 ```bash
@@ -156,7 +156,7 @@ Silk's middleware records every HTTP request and response: method, status code, 
 
 Every SQL query is captured with its execution time and a stack trace, so you can see where in your code it ran. Beyond the per-request view:
 
-- **SQL** groups every recorded query by shape (values replaced), with calls, requests, total, average and p95 time, DB time per table, and the requests that run each pattern.
+- **SQL** groups every recorded query by shape (values replaced), with calls, total, average and p95 time, a filter by table with its share of DB time, and the requests that run each pattern.
 - **Hotspots** ranks the lines of your application code by the database time they cause, and flags lines that run queries inside a loop.
 
 Source locations link to your editor (VS Code, Cursor, Zed, Windsurf, PyCharm or Sublime Text). In local development Silk finds the installed ones and picks one; otherwise the first click asks. The arrow on the button switches editor. There is a path mapping for code that runs in Docker or a VM.

@@ -25,7 +25,7 @@ CI also runs the suite on PostgreSQL and MySQL (`.github/workflows/test.yml`). T
 
 ## Pull requests
 
-- Branch from `master` and open the PR against `master`.
+- Branch from `main` and open the PR against `main`.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), for example `fix(sql): mask session keys in stored parameters`.
 - Add a test that fails before your change and passes after it.
 - Add a line to `CHANGELOG.md` for anything a user would notice.

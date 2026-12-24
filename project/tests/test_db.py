@@ -2,13 +2,17 @@
 Test profiling of DB queries without mocking, to catch possible
 incompatibility
 """
+from django.db import IntegrityError, transaction
+from django.db.models.sql.compiler import SQLCompiler
 from django.shortcuts import reverse
 from django.test import Client, TestCase
+from example_app.models import Blind
 
 from silk.collector import DataCollector
 from silk.config import SilkyConfig
-from silk.models import Request
+from silk.models import Request, SQLQuery
 from silk.profiling.profiler import silk_profile
+from silk.sql import execute_sql
 
 from .factories import BlindFactory
 
@@ -48,7 +52,7 @@ class TestAnalyzeQueries(TestCase):
     @classmethod
     def tearDownClass(cls):
         super().tearDownClass()
-        SilkyConfig().SILKLY_ANALYZE_QUERIES = False
+        SilkyConfig().SILKY_ANALYZE_QUERIES = False
 
     def test_analyze_queries(self):
         DataCollector().configure(Request(reverse('example_app:index')))
@@ -59,6 +63,29 @@ class TestAnalyzeQueries(TestCase):
 
         DataCollector().profiles.values()
         assert len(resp.context['blinds']) == 5
+
+
+class TestExplainQueriesDisabled(TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        BlindFactory.create_batch(size=5)
+        SilkyConfig().SILKY_META = False
+        SilkyConfig().SILKY_EXPLAIN_QUERIES = False
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        SilkyConfig().SILKY_EXPLAIN_QUERIES = True
+
+    def test_queries_recorded_without_analysis(self):
+        resp = self.client.get(reverse('example_app:index'))
+        self.assertEqual(len(resp.context['blinds']), 5)
+
+        queries = SQLQuery.objects.all()
+        self.assertTrue(queries.exists())
+        self.assertFalse(queries.exclude(analysis=None).exists())
 
 
 class TestAnalyzeQueriesExplainParams(TestAnalyzeQueries):
@@ -72,3 +99,22 @@ class TestAnalyzeQueriesExplainParams(TestAnalyzeQueries):
     def tearDownClass(cls):
         super().tearDownClass()
         SilkyConfig().SILKY_EXPLAIN_FLAGS = None
+
+
+class TestFailedQueryInTransaction(TestCase):
+    """The query's own error must reach the caller, not one from silk's EXPLAIN (#672)"""
+
+    def setUp(self):
+        # Wrap queries the same way SilkyMiddleware.process_request does
+        if not hasattr(SQLCompiler, '_execute_sql'):
+            SQLCompiler._execute_sql = SQLCompiler.execute_sql
+            SQLCompiler.execute_sql = execute_sql
+        DataCollector().configure(Request(path='/path/to/somewhere'), should_profile=False)
+
+    def test_failed_update_raises_integrity_error(self):
+        first = Blind.objects.create(name='first')
+        second = Blind.objects.create(name='second')
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                # A duplicate primary key fails on every database backend
+                Blind.objects.filter(id=second.id).update(id=first.id)
