@@ -44,7 +44,7 @@
 }
 
 // ── Side panel ───────────────────────────────────────────────────
-#req-split.has-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (min-width: 1101px) { #req-split.has-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 // With the panel open the list is about half as wide; narrower fixed columns keep the path readable.
 #req-split.has-detail .c-method { width: 62px; }
 #req-split.has-detail .c-status { width: 58px; }
@@ -58,6 +58,7 @@
 .rp-head { position: sticky; top: 0; z-index: 4; padding: 16px 16px 0; background: var(--surface); border-bottom: 1px solid var(--border); }
 .rp-head .rd-head { max-width: none; margin: 0; padding: 0; border: 0; }
 .rd-top__end { order: 99; margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.rd-top__end .d-close { width: 26px; height: 26px; border-radius: 7px; }
 .rp-tabs { display: flex; gap: 4px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; }
 .rp-tab {
   padding: 10px 12px; border: 0; background: none; cursor: pointer; font: 600 13px var(--sans); white-space: nowrap;

@@ -17,6 +17,7 @@ from silk.utils import flame, profiling_data
 from silk.utils.timeline import ticks, timeline
 
 from .factories import RequestMinFactory, SQLQueryFactory
+from .test_locale_markup import PYPROFILE
 
 APP, LIB, DB = '/srv/shop/views.py', '/venv/lib/python3.12/site-packages/lib/core.py', '/venv/lib/python3.12/site-packages/django/db/x.py'
 
@@ -84,7 +85,7 @@ class TestFlame(SimpleTestCase):
         self.assertEqual(flame.own_time_split([], 0), [])
 
 
-class TestTimeline(TestCase):
+class TestTimelineBase(TestCase):
     def setUp(self):
         cfg = SilkyConfig()
         for key in ('SILKY_AUTHENTICATION', 'SILKY_AUTHORISATION'):
@@ -101,6 +102,8 @@ class TestTimeline(TestCase):
         at = self.start + timedelta(milliseconds=at)
         return SQLQueryFactory(request=self.request, query=sql, start_time=at, end_time=at + timedelta(milliseconds=ms), time_taken=ms)
 
+
+class TestTimeline(TestTimelineBase):
     def data(self):
         return timeline(self.start, 100, self.request.profile_set.all(), self.request.queries.all(), 3)
 
@@ -162,6 +165,28 @@ class TestTimeline(TestCase):
         with self.request.prof_file.storage.open(self.request.prof_file.name, 'wb') as f:
             f.write(b'not a profile')
         self.assertContains(self.client.get(url), 'could not be read on this host')
+
+
+class TestPanelProfileTab(TestTimelineBase):
+    def panel(self):
+        return self.client.get(reverse('silk:request_detail', args=[self.request.pk]), HTTP_HX_REQUEST='true').content.decode()
+
+    def test_a_cprofile_recording_is_shown_and_not_counted_as_zero(self):
+        self.request.pyprofile = PYPROFILE
+        self.request.save()
+        html = self.panel()
+        self.assertRegex(html, r'data-rp-tab="profile"[^>]*>Profile</button>')
+        self.assertIn('class="ownsplit"', html)
+        self.assertIn(reverse('silk:cprofile', args=[self.request.pk]), html)
+
+    def test_blocks_are_counted(self):
+        self.block('checkout', 0, 60)
+        self.assertRegex(self.panel(), r'data-rp-tab="profile"[^>]*>Profile <span class="count">1</span>')
+
+    def test_nothing_profiled_counts_zero(self):
+        html = self.panel()
+        self.assertRegex(html, r'data-rp-tab="profile"[^>]*>Profile <span class="count">0</span>')
+        self.assertIn('Nothing was profiled in this request', html)
 
 
 class TestRunStrips(TestCase):

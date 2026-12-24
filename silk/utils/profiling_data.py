@@ -147,7 +147,7 @@ def _ranked(rows, sort):
     return rows
 
 
-def cprofile_page(silk_request, sort='cumtime'):
+def cprofile_page(silk_request, sort='cumtime', with_flame=True):
     """parse_cprofile() of a request with its own-time split, and a flame graph when its .prof file can be read.
 
     The stored text stops at 256 lines and rounds to milliseconds, so the file is used for the rows too.
@@ -156,7 +156,7 @@ def cprofile_page(silk_request, sort='cumtime'):
     stats = load_stats(silk_request.prof_file)
     if stats:
         data['rows'] = _ranked(stats_rows(stats), data['sort'])
-        data['flame'] = flame(stats)
+        data['flame'] = flame(stats) if with_flame else None
         data['ms'] = sum(r['tottime'] for r in data['rows'])
     data['split'] = own_time_split(data['rows'], data['ms'])
     return data

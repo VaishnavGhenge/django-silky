@@ -32,6 +32,8 @@ Silk now stores each query as its SQL template with the parameters in a separate
 - **Raw response bodies are shown as text.** The request page and the raw page printed them as `b'...'`. They are decoded with the charset of the response, or UTF-8.
 - **Compare tables are readable on a phone.** The phone layout of the Requests list was applied to them, so values landed in the wrong place and the change column was cut off.
 - **Compare names the older and the newer request.** Side A was always labelled "before", also when it was the newer one.
+- **The request panel no longer says "Profile 0" when there is a cProfile recording.** The number counts `@silk_profile()` blocks only, so it is left out when there are none but cProfile ran. The tab shows where the time went and opens the recording.
+- **The request panel uses the full width on a phone.** It took half, with the close button cut off.
 - **cProfile file paths keep their leading slash in place.** `/srv/shop/views.py:14` was shown as `srv/shop/views.py:14/`.
 - **Charts and links work in every locale.** With a decimal-comma language such as Dutch, German or French, or with `USE_THOUSAND_SEPARATOR`, Silk wrote `left:50,5%` and `?b=1,234` into its pages: chart dots collapsed into a corner, bars were empty, and links to a code block or editor line above 999 were wrong.
 - **An invalid regex in `SILKY_SENSITIVE_KEYS` no longer raises in the query path.** A key such as `tok(en` that does not compile as a regex is matched literally.

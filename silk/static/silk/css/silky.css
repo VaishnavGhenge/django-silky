@@ -2178,10 +2178,11 @@ kbd {
     color: var(--muted);
   }
 }
-#req-split.has-detail {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+@media (min-width: 1101px) {
+  #req-split.has-detail {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
-
 #req-split.has-detail .c-method {
   width: 62px;
 }
@@ -2237,6 +2238,12 @@ kbd {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.rd-top__end .d-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
 }
 
 .rp-tabs {
@@ -3917,6 +3924,13 @@ details.card[open] > summary {
 
 .ownsplit {
   margin-bottom: 16px;
+}
+
+.rp-cprofile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
 }
 
 .split__bar--tall {

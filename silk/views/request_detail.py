@@ -12,6 +12,7 @@ from silk.utils import prefs
 from silk.utils.compare import endpoint_key, endpoint_q
 from silk.utils.insights import request_insights
 from silk.utils.n_plus_one import detect_n_plus_one, pattern_hash
+from silk.utils.profiling_data import cprofile_page
 from silk.utils.sql_patterns import sql_table, sql_type
 
 PANEL_QUERIES = 100   # queries listed in the side panel's SQL tab
@@ -106,4 +107,6 @@ class RequestView(View):
             flagged = context['n_plus_one'].flagged_query_ids if all_queries else set()
             context['sql'] = panel_sql(silk_request, queries, flagged, n1_min)
             context['profiles'] = list(silk_request.profile_set.order_by('-time_taken')[:50])
+            if silk_request.pyprofile:
+                context['cprofile'] = cprofile_page(silk_request, with_flame=False)
         return render(request, template, context)
