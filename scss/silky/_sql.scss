@@ -22,7 +22,7 @@ button.th-sort { background: none; border: 0; padding: 0; cursor: pointer; font:
 .d-top { display: flex; align-items: center; gap: 10px; }
 .d-title { font-size: 14px; word-break: break-all; }
 .d-table { font: 600 14px var(--mono); }
-.d-meta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.d-meta { color: var(--muted); font-size: 13px; margin-top: 4px; code { margin-left: 10px; font-size: 12.5px; } }
 .d-close {
   margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; flex: none; border-radius: 6px;
   border: 1px solid var(--border); background: none; color: var(--muted) !important; cursor: pointer;

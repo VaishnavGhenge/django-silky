@@ -6,6 +6,10 @@
   transition: border-color .12s, background .12s, color .12s;
 }
 .btn:hover { border-color: var(--border-strong); color: var(--text) !important; background: var(--row-hover); text-decoration: none; }
+.splitbtn { display: inline-flex; }
+.splitbtn .btn:first-child { border-radius: 7px 0 0 7px; }
+.splitbtn .btn + .btn { margin-left: -1px; padding: 0 6px; border-radius: 0 7px 7px 0; }
+.splitbtn .btn:hover, .splitbtn .btn:focus-visible { position: relative; z-index: 1; }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn--primary { background: var(--nav); border-color: color-mix(in srgb, var(--brand) 55%, var(--nav)); color: var(--nav-text) !important; }
 .btn--primary:hover { background: var(--nav-2); border-color: var(--nav-2); color: var(--nav-text) !important; }

@@ -76,10 +76,10 @@
   // The server lists the editors it knows, and marks those installed when it runs on this computer.
   var EDITORS = JSON.parse((document.getElementById('silky-editors') || {}).textContent || '[]');
   function editorNamed(key) { return EDITORS.filter(function (e) { return e.key === key; })[0]; }
-  // The saved choice, or the only installed editor; '' when the reader has to pick.
+  // The saved choice, or the first installed editor; '' when the reader has to pick.
   silky.editor = function () {
-    var installed = EDITORS.filter(function (e) { return e.installed; });
-    return read('silky-editor', '') || (installed.length === 1 ? installed[0].key : '');
+    var installed = EDITORS.filter(function (e) { return e.installed; })[0];
+    return read('silky-editor', '') || (installed ? installed.key : '');
   };
   silky.setEditor = function (key) {
     write('silky-editor', key);
@@ -105,7 +105,7 @@
       var off = silky.editor() === 'none';
       if (off) a.removeAttribute('href'); else a.setAttribute('href', href || '#');
       if (!a.classList.contains('btn')) return;
-      a.hidden = off;
+      a.closest('.splitbtn').hidden = off;
       var name = a.querySelector('[data-editor-name]');
       if (editor && name) name.textContent = editor.name;
       if (editor) a.querySelector('use').setAttribute('href', '#i-editor-' + editor.key);
@@ -119,8 +119,8 @@
     document.querySelectorAll('.menu__list:not([hidden])').forEach(function (list) {
       if (list === except) return;
       list.hidden = true;
-      var btn = list.parentNode.querySelector('[data-menu-toggle]');
-      if (btn) btn.setAttribute('aria-expanded', 'false');
+      var btn = list.returnTo || list.parentNode.querySelector('[data-menu-toggle]');
+      if (btn && btn.hasAttribute('aria-expanded')) btn.setAttribute('aria-expanded', 'false');
     });
   }
   document.addEventListener('click', function (e) {
@@ -168,6 +168,13 @@
       }
       return;
     }
+    var pick = e.target.closest('[data-editor-pick]');
+    if (pick) {
+      var wasOpen = pick.getAttribute('aria-expanded') === 'true';
+      closeMenus();
+      if (!wasOpen) pickEditor(pick.previousElementSibling);
+      return;
+    }
     if (!e.target.closest('.menu__list') || e.target.closest('a, button')) closeMenus();
   });
   // Searchable menus: <input data-menu-filter> hides items that don't match; items marked data-keep always show.
@@ -212,7 +219,8 @@
     var at = link.getBoundingClientRect(), h = list.offsetHeight;
     list.style.left = Math.max(8, Math.min(at.left, root.clientWidth - list.offsetWidth - 8)) + 'px';
     list.style.top = Math.max(8, at.bottom + 6 + h > window.innerHeight ? at.top - h - 6 : at.bottom + 6) + 'px';
-    list.returnTo = link;
+    list.returnTo = link.nextElementSibling && link.nextElementSibling.matches('[data-editor-pick]') ? link.nextElementSibling : link;
+    if (list.returnTo !== link) list.returnTo.setAttribute('aria-expanded', 'true');
     (list.querySelector('[aria-checked="true"]') || list.querySelector('button')).focus({ preventScroll: true });
   }
   // A page is not told whether an editor link worked. The window losing focus, to the editor
@@ -242,7 +250,7 @@
     e.preventDefault();
     pickEditor(link);
   });
-  window.addEventListener('scroll', function () { var w = document.getElementById('openwith'); if (w) w.remove(); }, { passive: true });
+  window.addEventListener('scroll', function () { if (document.querySelector('.openwith:not([hidden])')) closeMenus(); }, { passive: true });
   // Forms marked data-autosubmit submit as soon as a field changes.
   document.addEventListener('change', function (e) {
     var form = e.target.closest && e.target.closest('form[data-autosubmit]');

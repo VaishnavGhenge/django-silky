@@ -118,13 +118,6 @@ def app_path(value):
 
 @register.filter
 @stringfilter
-def path_name(value):
-    """File name part of a path."""
-    return value.rpartition('/')[2]
-
-
-@register.filter
-@stringfilter
 def path_tail(value):
     """File name with its folder: 'catalog/views.py'."""
     return '/'.join(value.split('/')[-2:])

@@ -1218,6 +1218,25 @@ kbd {
   text-decoration: none;
 }
 
+.splitbtn {
+  display: inline-flex;
+}
+
+.splitbtn .btn:first-child {
+  border-radius: 7px 0 0 7px;
+}
+
+.splitbtn .btn + .btn {
+  margin-left: -1px;
+  padding: 0 6px;
+  border-radius: 0 7px 7px 0;
+}
+
+.splitbtn .btn:hover, .splitbtn .btn:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
 .btn:disabled {
   opacity: 0.45;
   cursor: default;
@@ -2948,6 +2967,10 @@ button.th-sort {
   color: var(--muted);
   font-size: 13px;
   margin-top: 4px;
+}
+.d-meta code {
+  margin-left: 10px;
+  font-size: 12.5px;
 }
 
 .d-close {

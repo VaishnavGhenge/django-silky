@@ -88,10 +88,10 @@
                 <a class="d-close" href="{{ request.path }}" hx-get="{{ request.path }}" hx-target="#split" hx-swap="outerHTML" hx-push-url="true" aria-label="Close" title="Close">
                     <svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-x"></use></svg></a>
             </div>
-            <div class="d-meta"><span>{% if d.func_name and d.func_name != d.name %}{{ d.func_name }}(), {% endif %}{{ s.runs|num }} run{{ s.runs|pluralize }}</span></div>
+            <div class="d-meta"><span>{% if d.func_name and d.func_name != d.name %}{{ d.func_name }}(), {% endif %}{{ s.runs|num }} run{{ s.runs|pluralize }}</span>{% if d.file_path %}<code title="{{ d.file_path }}">{{ d.file_path|path_tail }}{% if d.line_num %}:{{ d.line_num }}{% endif %}</code>{% endif %}</div>
             {% if d.file_path %}
             <div class="d-actions">
-                <a class="btn" data-editor-file="{{ d.file_path }}" data-editor-line="{{ d.line_num|default:1 }}" href="vscode://file{{ d.file_path }}:{{ d.line_num|default:1 }}"><svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-code"></use></svg>Open {{ d.file_path|path_name }}{% if d.line_num %}:{{ d.line_num }}{% endif %}</a>
+                {% include "silk/inclusion/open_in_editor.html" with file=d.file_path line=d.line_num only %}
             </div>
             {% endif %}
         </div>

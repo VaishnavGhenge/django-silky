@@ -43,7 +43,7 @@
             </div>
             {% if d.func %}<div class="d-meta"><span>{% if d.func == 'template' %}Django template{% else %}{{ d.func }}(){% endif %}</span></div>{% endif %}
             <div class="d-actions">
-                <a class="btn" data-editor-file="{{ d.file }}" data-editor-line="{{ d.line }}" href="vscode://file{{ d.file }}:{{ d.line }}"><svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-code"></use></svg><span>Open in <span data-editor-name>editor</span></span></a>
+                {% include "silk/inclusion/open_in_editor.html" with file=d.file line=d.line only %}
             </div>
         </div>
         <div class="d-body">

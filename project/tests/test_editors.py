@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
 
@@ -40,3 +41,8 @@ class TestEditorsOnThePage(TestCase):
         for editor in editors.EDITORS:
             self.assertContains(response, f'data-editor="{editor["key"]}"')
             self.assertContains(response, f'<symbol id="i-editor-{editor["key"]}"')
+
+    def test_the_button_escapes_the_path_and_has_a_picker(self):
+        html = render_to_string('silk/inclusion/open_in_editor.html', {'file': '/app/a"b.py', 'line': None})
+        self.assertIn('data-editor-file="/app/a&quot;b.py" data-editor-line="1"', html)
+        self.assertEqual(html.count('data-editor-pick'), 1)
