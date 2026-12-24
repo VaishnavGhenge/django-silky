@@ -128,10 +128,43 @@ def repeat_kind(queries):
 # model names never do, so the model is everything after the last underscore.
 _FK_LOOKUP = re.compile(r'FROM "(\w+)".*WHERE "\1"\."id" = ', re.S | re.I)
 _REVERSE_FK = re.compile(r'FROM "(\w+)".*WHERE "\1"\."(\w+)_id" = ', re.S | re.I)
+_WRITE = re.compile(r'^\s*(INSERT|UPDATE|DELETE)\b(?:\s+IGNORE)?(?:\s+(?:INTO|FROM))?\s+[`"\[]?(\w+)', re.I)
 
 
 def _model_name(table):
     return table.rsplit('_', 1)[-1]
+
+
+def _suggest_write_fix(verb, table, kind, count):
+    """suggest_fix for a repeated INSERT, UPDATE or DELETE: batch it, since there is nothing to fetch up front."""
+    cls = _model_name(table).capitalize()
+    if verb == 'INSERT':
+        return {
+            'kind': kind,
+            'text': f'{count} rows are inserted one at a time. Build the objects in the loop and insert them together. '
+                    'bulk_create() skips save() and its signals.',
+            'code': f'{cls}.objects.bulk_create(objs)',
+        }
+    if kind == 'dup':
+        return {
+            'kind': kind,
+            'text': f'The same {verb} with the same values ran {count} times. If one run is enough, move it out of the '
+                    'loop. If each run adds to a counter, add the total once.',
+            'code': f'# once, outside the loop\n{cls}.objects.filter(...).{verb.lower()}(...)',
+        }
+    if verb == 'UPDATE':
+        return {
+            'kind': kind,
+            'text': f'{count} rows are updated one at a time. Write them in one query. Both options skip save() and its signals.',
+            'code': f"# each row gets its own value\n{cls}.objects.bulk_update(objs, ['field'])\n"
+                    f'# every row gets the same value\nrows = {cls}.objects.filter(pk__in=ids)\nrows.update(field=value)',
+        }
+    return {
+        'kind': kind,
+        'text': f'{count} rows are deleted one at a time. Delete them through one queryset. It still sends the delete '
+                "signals, but skips each object's delete() method.",
+        'code': f'{cls}.objects.filter(pk__in=ids).delete()',
+    }
 
 
 def suggest_fix(queries):
@@ -141,6 +174,9 @@ def suggest_fix(queries):
     """
     kind = repeat_kind(queries)
     count = len(queries)
+    write = _WRITE.match(queries[0].query)
+    if write:
+        return _suggest_write_fix(write.group(1).upper(), write.group(2), kind, count)
     if kind == 'dup':
         return {
             'kind': kind,
