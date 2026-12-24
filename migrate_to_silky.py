@@ -394,7 +394,7 @@ def parse_args() -> argparse.Namespace:
         prog="migrate_to_silky.py",
         description="Migrate from django-silk to django-silky with zero data loss.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Full docs: https://github.com/VaishnavGhenge/django-silky/blob/master/MIGRATING.md",
+        epilog="Full docs: https://github.com/VaishnavGhenge/django-silky/blob/main/MIGRATING.md",
     )
     parser.add_argument(
         "--manage-py", metavar="PATH",
@@ -566,7 +566,7 @@ def main() -> None:
   pip uninstall {NEW_PACKAGE} && {rollback_cmd}
   (no manage.py migrate needed — schema is shared)
 
-  {DIM}Full migration docs: https://github.com/VaishnavGhenge/django-silky/blob/master/MIGRATING.md{RESET}
+  {DIM}Full migration docs: https://github.com/VaishnavGhenge/django-silky/blob/main/MIGRATING.md{RESET}
 """)
 
 

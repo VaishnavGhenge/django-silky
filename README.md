@@ -12,7 +12,7 @@
 
 It records the same data as django-silk (requests and responses, SQL queries, code profiles, dynamic profiling) and adds a rebuilt interface aimed at one question: what should I fix first? It groups queries by shape and by the line of your code that ran them, flags N+1 patterns with a likely fix, compares two requests or two time ranges, and filters without reloading the page. JavaScript per page is 20 to 78 KB, against 0.7 to 2.4 MB in django-silk ([benchmarks](benchmarks/README.md)).
 
-<img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/demo.gif" alt="Opening an N+1 suspect: the request panel names the calling line and suggests select_related, then the SQL and Hotspots pages" width="840"/>
+<img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/demo.gif" alt="Opening an N+1 suspect: the request panel names the calling line and suggests select_related, then the SQL and Hotspots pages" width="840"/>
 
 ---
 
@@ -38,24 +38,24 @@ It records the same data as django-silk (requests and responses, SQL queries, co
 
 <table>
 <tr>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/summary.png" alt="Summary page" width="420"/><br/><sub><b>Summary</b>: latency over time, the endpoints to fix first and why, status codes, and where the time goes</sub></td>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/request-panel.png" alt="Requests list with a request open in the side panel" width="420"/><br/><sub><b>Request panel</b>: opens beside the list; duplicate query found with the calling line and a likely fix</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/summary.png" alt="Summary page" width="420"/><br/><sub><b>Summary</b>: latency over time, the endpoints to fix first and why, status codes, and where the time goes</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/request-panel.png" alt="Requests list with a request open in the side panel" width="420"/><br/><sub><b>Request panel</b>: opens beside the list; duplicate query found with the calling line and a likely fix</sub></td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/sql-patterns.png" alt="SQL page with a pattern open" width="420"/><br/><sub><b>SQL</b>: every query grouped by shape, DB time per table, and an N+1 pattern with the line that runs it</sub></td>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/hotspots.png" alt="Hotspots page with a code line open" width="420"/><br/><sub><b>Hotspots</b>: lines of app code ranked by the DB time they cause</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/sql-patterns.png" alt="SQL page with a pattern open" width="420"/><br/><sub><b>SQL</b>: every query grouped by shape, DB time per table, and an N+1 pattern with the line that runs it</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/hotspots.png" alt="Hotspots page with a code line open" width="420"/><br/><sub><b>Hotspots</b>: lines of app code ranked by the DB time they cause</sub></td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/requests.png" alt="Requests list" width="420"/><br/><sub><b>Requests</b>: headline numbers, filter chips with counts, N+1 flags per row</sub></td>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/profiling.png" alt="Profiling page with a code block open" width="420"/><br/><sub><b>Profiling</b>: profiles grouped into code blocks, with the spread and the slowest runs</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/requests.png" alt="Requests list" width="420"/><br/><sub><b>Requests</b>: headline numbers, filter chips with counts, N+1 flags per row</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/profiling.png" alt="Profiling page with a code block open" width="420"/><br/><sub><b>Profiling</b>: profiles grouped into code blocks, with the spread and the slowest runs</sub></td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/compare.png" alt="Compare two time ranges" width="420"/><br/><sub><b>Compare</b>: two time ranges, with the verdict and per-endpoint changes</sub></td>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/settings.png" alt="Settings page" width="420"/><br/><sub><b>Settings</b>: editor links with path mapping, thresholds, appearance and recording config</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/compare.png" alt="Compare two time ranges" width="420"/><br/><sub><b>Compare</b>: two time ranges, with the verdict and per-endpoint changes</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/settings.png" alt="Settings page" width="420"/><br/><sub><b>Settings</b>: editor links with path mapping, thresholds, appearance and recording config</sub></td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/summary-dark.png" alt="Summary page in dark theme" width="420"/><br/><sub><b>Dark theme</b>: system, light or dark, with four accents</sub></td>
-<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/master/screenshots/command-palette.png" alt="Command palette over the requests list" width="420"/><br/><sub><b>Command palette</b>: Ctrl/Cmd+K to jump anywhere</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/summary-dark.png" alt="Summary page in dark theme" width="420"/><br/><sub><b>Dark theme</b>: system, light or dark, with four accents</sub></td>
+<td><img src="https://raw.githubusercontent.com/VaishnavGhenge/django-silky/main/screenshots/command-palette.png" alt="Command palette over the requests list" width="420"/><br/><sub><b>Command palette</b>: Ctrl/Cmd+K to jump anywhere</sub></td>
 </tr>
 </table>
 

@@ -23,7 +23,7 @@ setup(
     project_urls={
         'Source': 'https://github.com/VaishnavGhenge/django-silky',
         'Bug Tracker': 'https://github.com/VaishnavGhenge/django-silky/issues',
-        'Migration Guide': 'https://github.com/VaishnavGhenge/django-silky/blob/master/MIGRATING.md',
+        'Migration Guide': 'https://github.com/VaishnavGhenge/django-silky/blob/main/MIGRATING.md',
         'Upstream': 'https://github.com/django-commons/django-silk',
     },
     classifiers=[
