@@ -16,7 +16,7 @@
             <p class="sub">{% if profile.func_name %}<code>{{ profile.func_name }}()</code> · {% endif %}{{ profile.start_time|silk_full_datetime }}{% if silk_request %} · in <a href="{% url 'silk:request_detail' request_id=silk_request.pk %}">{{ silk_request.method }} {{ silk_request.path }}</a>{% endif %}</p>
         </div>
         {% if profile.file_path %}
-        <a class="btn" data-editor-file="{{ profile.file_path }}" data-editor-line="{{ profile.line_num|default:1 }}" href="vscode://file{{ profile.file_path }}:{{ profile.line_num|default:1 }}"><svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-code"></use></svg>Open in editor</a>
+        <a class="btn" data-editor-file="{{ profile.file_path }}" data-editor-line="{{ profile.line_num|default:1 }}" href="vscode://file{{ profile.file_path }}:{{ profile.line_num|default:1 }}"><svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-code"></use></svg><span>Open in <span data-editor-name>editor</span></span></a>
         {% endif %}
     </div>
 

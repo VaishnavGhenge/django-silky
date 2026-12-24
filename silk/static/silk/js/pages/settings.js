@@ -43,7 +43,7 @@
 
   document.addEventListener('click', function (e) {
     var ed = e.target.closest('[data-editor]');
-    if (ed) { s.setEditor(ed.dataset.editor); s.toast('Editor: ' + ed.firstChild.textContent); return; }
+    if (ed) { s.setEditor(ed.dataset.editor); s.toast('Editor: ' + ed.dataset.editorLabel); return; }
     var ch = e.target.closest('[data-charts]');
     if (ch) {
       s.write('silky-charts', ch.dataset.charts);

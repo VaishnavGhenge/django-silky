@@ -99,11 +99,16 @@
     });
   };
   silky.linkEditors = function (scope) {
+    var editor = editorNamed(silky.editor());
     (scope || document).querySelectorAll('[data-editor-file]').forEach(function (a) {
       var href = silky.editorHref(a.dataset.editorFile, a.dataset.editorLine || 1);
       var off = silky.editor() === 'none';
       if (off) a.removeAttribute('href'); else a.setAttribute('href', href || '#');
-      if (a.classList.contains('btn')) a.hidden = off;
+      if (!a.classList.contains('btn')) return;
+      a.hidden = off;
+      var name = a.querySelector('[data-editor-name]');
+      if (editor && name) name.textContent = editor.name;
+      if (editor) a.querySelector('use').setAttribute('href', '#i-editor-' + editor.key);
     });
   };
   document.addEventListener('DOMContentLoaded', function () { silky.linkEditors(); });
@@ -192,6 +197,7 @@
     list.appendChild(head);
     EDITORS.forEach(function (e) {
       var b = item('button', e.name, { type: 'button', role: 'menuitemradio', 'aria-checked': String(e.key === silky.editor()) });
+      b.insertAdjacentHTML('afterbegin', '<svg class="silk-icon" aria-hidden="true"><use href="#i-editor-' + e.key + '"></use></svg>');
       if (e.installed) b.appendChild(item('small', 'Installed', {}));
       b.addEventListener('click', function () { silky.setEditor(e.key); openInEditor(link); });
       list.appendChild(b);

@@ -39,3 +39,4 @@ class TestEditorsOnThePage(TestCase):
         self.assertContains(response, 'id="silky-editors"')
         for editor in editors.EDITORS:
             self.assertContains(response, f'data-editor="{editor["key"]}"')
+            self.assertContains(response, f'<symbol id="i-editor-{editor["key"]}"')
