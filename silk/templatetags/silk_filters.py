@@ -1,3 +1,4 @@
+import json
 import os
 
 from django.conf import settings
@@ -84,6 +85,18 @@ def unlocalize(value):
     if value is None:
         return ''
     return str(value)
+
+
+@register.filter
+def pretty_json(text):
+    """JSON objects and lists indented; any other text as it is."""
+    try:
+        value = json.loads(text)
+    except (TypeError, ValueError, RecursionError):
+        return text
+    if not isinstance(value, (dict, list)):
+        return text
+    return json.dumps(value, indent=4, ensure_ascii=False)
 
 
 @stringfilter

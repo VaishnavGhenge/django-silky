@@ -27,8 +27,8 @@ class Raw(View):
                 response = getattr(silk_request, 'response', None)
                 if response is None:
                     raise Http404('This request has no recorded response')
-                Logger.debug(response.raw_body_decoded)
-                body = response.raw_body_decoded if subtyp == 'raw' else response.body
+                Logger.debug(response.raw_body_text)
+                body = response.raw_body_text if subtyp == 'raw' else response.body
             return render(request, 'silk/raw.html', {
                 'body': body
             })

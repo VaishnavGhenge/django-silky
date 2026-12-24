@@ -61,7 +61,7 @@
 .rp-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--brand); }
 .rp-tab .count { font: 500 11px var(--mono); padding: 1px 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); margin-left: 4px; }
 .rp-body { padding: 16px; }
-.rp-io { display: grid; gap: 12px; }
+.rp-io { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .req-panel .rd-overview { max-width: none; }
 .req-panel .rd-path { font-size: 17px; }
 .req-panel .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }

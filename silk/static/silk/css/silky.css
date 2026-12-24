@@ -2268,6 +2268,7 @@ kbd {
 
 .rp-io {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -4604,6 +4605,7 @@ details.card[open] > summary {
   max-width: 1100px;
   margin: 0 auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -4625,6 +4627,10 @@ details.card[open] > summary {
 
 .codeblock__head .btn {
   margin-left: auto;
+}
+
+.codeblock__head .btn + .btn {
+  margin-left: 0;
 }
 
 .code--block {

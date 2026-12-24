@@ -17,5 +17,5 @@ class TestMultipartForms(TestCase):
         mock_request.body = Mock()
         request_model = RequestModelFactory(mock_request).construct_request_model()
         self.assertFalse(request_model.body)
-        self.assertEqual(b"Raw body not available for multipart_form data, Silk is not showing file uploads.", request_model.raw_body)
+        self.assertEqual("Raw body not available for multipart_form data, Silk is not showing file uploads.", request_model.raw_body)
         mock_request.body.assert_not_called()
