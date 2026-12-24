@@ -1,4 +1,4 @@
-{% load silk_filters %}{% url 'silk:sql' as sql_url %}
+{% load l10n %}{% localize off %}{% load silk_filters %}{% url 'silk:sql' as sql_url %}
 <div id="split" class="splitview{% if detail %} has-detail{% endif %}">
     <section class="splitview__main">
         <input type="hidden" name="type" value="{{ f.type }}">
@@ -140,4 +140,4 @@
         </div>
     </aside>
     {% endwith %}{% endif %}
-</div>
+</div>{% endlocalize %}

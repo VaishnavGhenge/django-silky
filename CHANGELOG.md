@@ -25,6 +25,7 @@ Silk now stores each query as its SQL template with the parameters in a separate
 - **Long bodies no longer stretch the request page.** A curl command or a one-line body wider than the window widened every card on the page; it now scrolls inside its own card.
 - **JSON bodies are always indented, in one card.** Masking stored request bodies on one line although the page said "formatted". The request page formats the body when it shows it, so requests recorded earlier are indented too. The original text is behind the Raw button, and bodies up to 20,000 characters show in place (was 1,000).
 - **Raw response bodies are shown as text.** The request page and the raw page printed them as `b'...'`. They are decoded with the charset of the response, or UTF-8.
+- **Charts and links work in every locale.** With a decimal-comma language such as Dutch, German or French, or with `USE_THOUSAND_SEPARATOR`, Silk wrote `left:50,5%` and `?b=1,234` into its pages: chart dots collapsed into a corner, bars were empty, and links to a code block or editor line above 999 were wrong.
 - **An invalid regex in `SILKY_SENSITIVE_KEYS` no longer raises in the query path.** A key such as `tok(en` that does not compile as a regex is matched literally.
 
 ### Performance

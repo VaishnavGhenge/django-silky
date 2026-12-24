@@ -1,4 +1,4 @@
-{% load silk_filters %}{% url 'silk:hotspots' as hot_url %}
+{% load l10n %}{% localize off %}{% load silk_filters %}{% url 'silk:hotspots' as hot_url %}
 <div id="split" class="splitview{% if detail %} has-detail{% endif %}">
     <section class="splitview__main">
         {% if rows %}
@@ -86,4 +86,4 @@
         </div>
     </aside>
     {% endwith %}{% endif %}
-</div>
+</div>{% endlocalize %}

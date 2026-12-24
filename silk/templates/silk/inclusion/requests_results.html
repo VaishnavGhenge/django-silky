@@ -1,4 +1,4 @@
-{% load silk_filters %}
+{% load l10n %}{% localize off %}{% load silk_filters %}
 {# The part of the requests page that htmx re-renders after a filter, sort or page change. #}
 <div id="req-dynamic" data-search="{{ filters.search.value|default:'' }}">
     {% url 'silk:requests' as list_url %}
@@ -173,4 +173,4 @@
         {% if filters %}<button type="submit" class="btn" name="clear_filters" value="1">Clear filters</button>{% else %}<p class="muted">Make a request to your app and it will appear here.</p>{% endif %}
     </div>
     {% endif %}
-</div>
+</div>{% endlocalize %}

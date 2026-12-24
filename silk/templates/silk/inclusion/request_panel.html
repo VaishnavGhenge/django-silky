@@ -1,4 +1,4 @@
-{% load silk_filters %}
+{% load l10n %}{% localize off %}{% load silk_filters %}
 {# A request opened beside the requests list. Header first, then tabs that switch in place. #}
 <div class="rp" data-request-id="{{ silk_request.pk }}">
     <div class="rp-head">
@@ -70,4 +70,4 @@
             {% if not profiles and not silk_request.pyprofile %}<div class="empty"><p class="muted">Nothing was profiled in this request. Wrap code in <code>@silk_profile()</code>, or set <code>SILKY_PYTHON_PROFILER = True</code>.</p></div>{% endif %}
         </div>
     </div>
-</div>
+</div>{% endlocalize %}

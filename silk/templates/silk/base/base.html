@@ -1,4 +1,4 @@
-{% load silk_assets %}{% load static silk_nav %}<!DOCTYPE html>
+{% load silk_assets %}{% load static silk_nav l10n %}<!DOCTYPE html>
 <html lang="en" id="silk-root">
 <head>
     <meta charset="utf-8">
@@ -35,6 +35,8 @@
 {% include "silk/inclusion/icon_sprite.html" %}
 {% block top %}{% endblock %}
 {% silky_nav_counts as nav %}
+{# Numbers are written into CSS, SVG, links and form values, so they must not follow the project locale. #}
+{% localize off %}
 <div class="app">
     <aside class="sidebar" id="sidebar" aria-label="Main navigation">
         <div class="side-head">
@@ -137,6 +139,7 @@
         </main>
     </div>
 </div>
+{% endlocalize %}
 <div class="toast" id="silky-toast" role="status" aria-live="polite"></div>
 <div class="overlay" id="silky-overlay" hidden></div>
 <script type="application/json" id="silky-nav">{"r": "{% url 'silk:requests' %}", "s": "{% url 'silk:sql' %}", "h": "{% url 'silk:hotspots' %}", "d": "{% url 'silk:summary' %}", "p": "{% url 'silk:profiling' %}", "c": "{% url 'silk:compare' %}", ",": "{% url 'silk:cleardb' %}"}</script>
