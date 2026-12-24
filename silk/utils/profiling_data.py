@@ -16,6 +16,7 @@ BLOCK_FIELDS = ('name', 'func_name', 'file_path', 'line_num')
 BLOCK_SORTS = {'total': 'total', 'avg': 'avg', 'count': 'runs', 'max': 'max'}
 RUNS_SHOWN = 5
 STRIP_RUNS = 40     # newest runs drawn per block in the list
+WRAPPER_SHARE = 0.95   # a block that passes on this much of its time to another one only wraps it
 CHART_RUNS = 200    # newest runs drawn in the panel
 CPROFILE_MAX = 200
 
@@ -87,6 +88,29 @@ def runs_over_time(qs):
         r['x'] = (r['start_time'] - first).total_seconds() / span * 100
         r['y'] = r['time_taken'] / top * 100
     return {'runs': runs, 'first': first, 'last': last, 'top': top}
+
+
+def slow_blocks(silk_request, share, limit=3):
+    """blocks() of one request that spend at least `share` of its time outside SQL, slowest first.
+
+    A block that does little more than call another listed block is left out, since the inner one says where the time went.
+    """
+    total = silk_request.time_taken or 0
+    if not total:
+        return []
+    qs = silk_request.profile_set.all()
+    found = [b for b in blocks(qs) if b['total'] * (100 - b['sql_share']) / 100 >= total * share]
+    if len(found) > 1:
+        spans = {pk: (start, end) for pk, start, end in
+                 qs.filter(pk__in=[b['id'] for b in found]).values_list('pk', 'start_time', 'end_time')}
+
+        def wraps(outer, inner):
+            (a, b), (c, d) = spans[outer['id']], spans[inner['id']]
+            return (outer['runs'] == inner['runs'] and inner['total'] >= outer['total'] * WRAPPER_SHARE
+                    and None not in (a, b, c, d) and a <= c and d <= b and (a, b) != (c, d))
+
+        found = [b for b in found if not any(wraps(b, other) for other in found if other is not b)]
+    return [{**b, 'pct': min(100, b['total'] / total * 100)} for b in found[:limit]]
 
 
 def block_detail(qs, profile_id):

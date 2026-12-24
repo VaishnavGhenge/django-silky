@@ -10,12 +10,13 @@ from silk.code_generation.django_test_client import gen
 from silk.models import Request, SQLQuery
 from silk.utils import prefs
 from silk.utils.compare import endpoint_key, endpoint_q
-from silk.utils.insights import request_insights
+from silk.utils.insights import SLOW_QUERY_SHARE, request_insights
 from silk.utils.n_plus_one import detect_n_plus_one, pattern_hash
-from silk.utils.profiling_data import cprofile_page
+from silk.utils.profiling_data import cprofile_page, slow_blocks
 from silk.utils.sql_patterns import sql_table, sql_type
 
 PANEL_QUERIES = 100   # queries listed in the side panel's SQL tab
+REPEATS_SHOWN = 3     # repeated queries listed on the overview; the SQL tab has the rest
 
 
 def panel_sql(silk_request, queries, flagged_ids, repeat_min):
@@ -50,6 +51,15 @@ def panel_sql(silk_request, queries, flagged_ids, repeat_min):
         g['repeated'] = g['n'] >= repeat_min
         g['width'] = round(max(g['ms'] / top * 100, 0.6), 2)
     return {'rows': rows, 'timeline': timeline, 'span_ms': span if timeline else None, 'groups': grouped}
+
+
+def what_to_look_at(silk_request, insights):
+    """The overview's list: repeated queries, slow single queries and slow code blocks, slowest first."""
+    repeated = sorted(insights['repeated'], key=lambda g: -g['total_ms'])[:REPEATS_SHOWN]
+    items = [{**g, 'type': 'repeat', 'ms': g['total_ms']} for g in repeated]
+    items += [{**q, 'type': 'query', 'ms': q['query'].time_taken} for q in insights['slow_single']]
+    items += [{**b, 'type': 'block', 'ms': b['total']} for b in slow_blocks(silk_request, SLOW_QUERY_SHARE)]
+    return {'rows': sorted(items, key=lambda i: -(i['ms'] or 0)), 'more_repeated': len(insights['repeated']) - len(repeated)}
 
 
 class RequestView(View):
@@ -93,6 +103,7 @@ class RequestView(View):
         if all_queries:
             context['n_plus_one'] = detect_n_plus_one(all_queries, n1_min)
         context['insights'] = request_insights(silk_request, all_queries, n1_min)
+        context['look'] = what_to_look_at(silk_request, context['insights'])
         context['previous_id'] = (Request.objects
                                   .filter(endpoint_q(endpoint_key(silk_request.view_name, silk_request.path)),
                                           start_time__lt=silk_request.start_time)

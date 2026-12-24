@@ -2709,6 +2709,10 @@ kbd {
   font-weight: 600;
 }
 
+.look .look__block {
+  background: linear-gradient(90deg, var(--bar-sql) var(--sql), var(--src-app) 0);
+}
+
 .look__hint {
   display: block;
   margin-top: 2px;

@@ -46,7 +46,7 @@ class TestFocusedPages(TestCase):
     def test_only_single_queries_that_cost_the_request_are_listed(self):
         html = self.page('request_detail', self.record(repeated=4, single=[210, 3]).pk)
         listed = re.findall(r'class="wf__ms">([^<]+)<', html)
-        self.assertEqual(listed, ['40 ms', '210 ms'])
+        self.assertEqual(listed, ['210 ms', '40 ms'])
 
     def test_fixes_are_folded_under_their_query_and_repeats_show_in_the_time_bar(self):
         html = self.page('request_detail', self.record(repeated=4, single=[160]).pk)

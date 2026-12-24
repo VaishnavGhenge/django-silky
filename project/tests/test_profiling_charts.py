@@ -189,6 +189,47 @@ class TestPanelProfileTab(TestTimelineBase):
         self.assertIn('Nothing was profiled in this request', html)
 
 
+class TestSlowBlocksOnTheOverview(TestTimelineBase):
+    def rows(self):
+        resp = self.client.get(reverse('silk:request_detail', args=[self.request.pk]))
+        return resp.content.decode(), [(r['type'], r.get('name')) for r in resp.context['look']['rows']]
+
+    def test_blocks_and_queries_share_one_list_slowest_first(self):
+        self.query(1, 8)
+        block = self.block('charge', 10, 90)
+        self.block('tiny', 91, 94)
+        html, rows = self.rows()
+        self.assertEqual(rows, [('block', 'charge'), ('query', None)])
+        self.assertIn(reverse('silk:request_profile_detail', args=[self.request.pk, block.pk]), html)
+
+    def test_a_block_that_only_waits_for_sql_is_left_to_its_query(self):
+        self.block('report', 0, 60).queries.add(self.query(1, 58))
+        self.assertEqual(self.rows()[1], [('query', None)])
+
+    def test_a_block_that_only_wraps_another_is_left_out(self):
+        self.block('outer', 0, 80)
+        self.block('inner', 1, 79)
+        self.assertEqual(self.rows()[1], [('block', 'inner')])
+
+    def test_a_block_with_work_of_its_own_is_listed_beside_the_one_it_calls(self):
+        self.block('outer', 0, 80)
+        self.block('inner', 1, 40)
+        self.assertEqual(self.rows()[1], [('block', 'outer'), ('block', 'inner')])
+
+    def test_runs_of_one_block_are_added_up(self):
+        for i in range(3):
+            self.block('step', i * 10, i * 10 + 9)
+        html, rows = self.rows()
+        self.assertEqual(rows, [('block', 'step')])
+        self.assertIn('<b>3×</b> step', html)
+
+    def test_a_request_without_a_duration(self):
+        self.block('charge', 10, 90)
+        self.request.time_taken = None
+        self.request.save()
+        self.assertEqual(self.rows()[1], [])
+
+
 class TestRunStrips(TestCase):
     def test_runs_share_a_logarithmic_axis_of_whole_powers_of_ten(self):
         for name, ms in (('fast', 10), ('fast', 100), ('slow', 5000)):

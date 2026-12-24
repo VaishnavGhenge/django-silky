@@ -71,6 +71,7 @@
 .look__what .wf__sql { display: block; color: var(--text); }
 .look__item[open] .look__what .wf__sql { white-space: normal; overflow-wrap: anywhere; }
 .wf__sql .look__n { color: var(--warn); font-weight: 600; }
+.look .look__block { background: linear-gradient(90deg, var(--bar-sql) var(--sql), var(--src-app) 0); }
 .look__hint { display: block; margin-top: 2px; color: var(--muted); }
 .look__fix { padding: 12px; }
 .look__fix .fix__loc { overflow-wrap: anywhere; }
