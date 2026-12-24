@@ -163,13 +163,13 @@ class RequestModelFactory:
     def body(self):
         content_type, char_set = self.content_type()
         if content_type == multipart_form:
-            raw_body = b"Raw body not available for multipart_form data, Silk is not showing file uploads."
+            raw_body = "Raw body not available for multipart_form data, Silk is not showing file uploads."
             body = ''
             return body, raw_body
         try:
             raw_body = self.request.body
         except RequestDataTooBig:
-            raw_body = b"Raw body exceeds DATA_UPLOAD_MAX_MEMORY_SIZE, Silk is not showing file uploads."
+            raw_body = "Raw body exceeds DATA_UPLOAD_MAX_MEMORY_SIZE, Silk is not showing file uploads."
             body = self.request.POST.copy()
             for k, v in self.request.FILES.items():
                 body.appendlist(k, v)

@@ -1,0 +1,6 @@
+{% load silk_filters %}
+{# One card for a body: JSON indented, with the original one click away. Params: title, id, body, original_url. #}
+{% with text=body|pretty_json %}
+    {% if text|length > 20000 %}{% include 'silk/inclusion/code_block.html' with more_url=original_url %}
+    {% else %}{% include 'silk/inclusion/code_block.html' %}{% endif %}
+{% endwith %}

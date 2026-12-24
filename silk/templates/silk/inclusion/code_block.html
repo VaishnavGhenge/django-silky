@@ -1,8 +1,9 @@
-{# A titled code block with a copy button. Params: title, id, text, lang (optional), note (optional), more_url (optional, when text is cut). #}
+{# A titled code block with a copy button. Params: title, id, text, lang (optional), note (optional), original_url (optional, the original text), more_url (optional, when text is too long). #}
 <section class="card codeblock">
     <div class="codeblock__head">
         <h2>{{ title }}</h2>
         {% if note %}<span class="muted small">{{ note }}</span>{% endif %}
+        {% if original_url %}<a class="btn btn--sm" href="{{ original_url }}" title="Open the body as it was sent">Raw</a>{% endif %}
         {% if not more_url %}<button class="btn btn--sm" type="button" data-copy-from="#{{ id }}" data-copy-label="{{ title }} copied"><svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-copy"></use></svg>Copy</button>{% endif %}
     </div>
     {% if more_url %}

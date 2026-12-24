@@ -23,6 +23,7 @@ Silk now stores each query as its SQL template with the parameters in a separate
 - **Lookups by string value group into one pattern.** String parameters were inserted without quotes, so the pattern fingerprint kept them, and every session key got its own pattern. Patterns are now hashed from the template.
 - **Duplicate or N+1 is decided on SQL and parameters.** Identical templates with different parameters count as an N+1, the same template with the same parameters as a duplicate.
 - **Long bodies no longer stretch the request page.** A curl command or a one-line body wider than the window widened every card on the page; it now scrolls inside its own card.
+- **JSON bodies are always indented, in one card.** Masking stored request bodies on one line although the page said "formatted". The request page formats the body when it shows it, so requests recorded earlier are indented too. The original text is behind the Raw button, and bodies up to 20,000 characters show in place (was 1,000).
 - **Raw response bodies are shown as text.** The request page and the raw page printed them as `b'...'`. They are decoded with the charset of the response, or UTF-8.
 - **An invalid regex in `SILKY_SENSITIVE_KEYS` no longer raises in the query path.** A key such as `tok(en` that does not compile as a regex is matched literally.
 

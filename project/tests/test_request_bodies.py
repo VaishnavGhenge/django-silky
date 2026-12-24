@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from silk.config import SilkyConfig
 from silk.models import Response
+from silk.templatetags.silk_filters import pretty_json
 
 from .factories import RequestMinFactory
 
@@ -38,6 +39,19 @@ class TestResponseBodies(TestCase):
         resp = self.client.get(reverse('silk:request_detail', args=[request.pk]))
         self.assertContains(resp, '>Mechelen, caf\u00e9<')
         self.assertNotContains(resp, 'b&#x27;')
+
+    def test_a_json_request_body_is_indented_even_when_stored_on_one_line(self):
+        request = RequestMinFactory(raw_body='{"herd": {"cows": 120}}', body='{"herd": {"cows": 120}}')
+        html = self.client.get(reverse('silk:request_detail', args=[request.pk])).content.decode()
+        self.assertIn('{\n    &quot;herd&quot;: {\n        &quot;cows&quot;: 120\n    }\n}', html)
+        self.assertEqual(html.count('<h2>Request body</h2>'), 1)
+        self.assertNotIn('Raw request body', html)
+        self.assertIn('Django test client', html)
+        self.assertEqual(html.count('>Raw</a>'), 1)
+
+    def test_a_body_that_is_not_json_is_left_alone(self):
+        for body in ('a=1&b=2', '{"cut": ', '12', '"text"'):
+            self.assertEqual(pretty_json(body), body)
 
     def test_the_raw_page_shows_the_body_as_text(self):
         request = self.respond(b'plain text')

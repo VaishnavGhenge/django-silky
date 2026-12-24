@@ -5,6 +5,7 @@
 .codeblock__head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .codeblock__head h2 { margin: 0; font-size: 14px; }
 .codeblock__head .btn { margin-left: auto; }
+.codeblock__head .btn + .btn { margin-left: 0; }
 .code--block { margin: 0; padding: 0; max-height: 480px; overflow: auto; white-space: pre; word-break: normal; }
 .code--block code { display: block; padding: 10px 12px; font: 12px/1.6 var(--mono); background: none; }
 .code--block .hljs { padding: 10px 12px; background: none; font-size: 12px; }

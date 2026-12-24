@@ -4629,6 +4629,10 @@ details.card[open] > summary {
   margin-left: auto;
 }
 
+.codeblock__head .btn + .btn {
+  margin-left: 0;
+}
+
 .code--block {
   margin: 0;
   padding: 0;
