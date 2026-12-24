@@ -3,10 +3,7 @@
 .rd-sections { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .rd-overview > .codeblock, .rd-overview > .tablewrap, .rd-overview > .alert, .rd-groups { margin-bottom: 14px; }
 .codeblock__head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-summary.codeblock__head { cursor: pointer; list-style: none; margin-bottom: 0; }
-summary.codeblock__head::-webkit-details-marker { display: none; }
-summary.codeblock__head::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); transition: transform .12s; }
-details[open] > summary.codeblock__head::before { transform: rotate(45deg); }
+summary.codeblock__head { gap: 10px; margin-bottom: 0; }
 .codeblock__head h2 { margin: 0; font-size: 14px; }
 .codeblock__head .btn { margin-left: auto; }
 .codeblock__head .btn + .btn { margin-left: 0; }

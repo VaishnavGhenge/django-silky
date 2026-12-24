@@ -29,8 +29,9 @@
 .graph__empty { display: grid; place-items: center; min-height: 120px; color: var(--muted); font-size: 13px; }
 
 .rd-overview > .card { margin-bottom: 16px; }
-details.card > summary { cursor: pointer; margin: 0; list-style-position: inside; }
-details.card[open] > summary { margin-bottom: 10px; }
+details.card > summary { margin: -14px -16px; padding: 14px 16px; border-radius: var(--radius); }
+details.card > summary:hover { background: var(--row-hover); }
+details.card[open] > summary { margin-bottom: -4px; }
 .splitview.has-detail .col-opt { display: none; }
 
 // A location link inside a row whose path link covers the whole row.

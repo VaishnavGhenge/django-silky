@@ -507,6 +507,38 @@ code {
   border-radius: 6px;
 }
 
+summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 2px 0 1px;
+  transform: rotate(-45deg);
+  transition: transform 0.12s;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+}
+
+summary:hover::before {
+  border-color: var(--text);
+}
+
+details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
 kbd {
   font: 500 11px/1 var(--mono);
   padding: 3px 5px;
@@ -3823,13 +3855,17 @@ td.is-bad {
 }
 
 details.card > summary {
-  cursor: pointer;
-  margin: 0;
-  list-style-position: inside;
+  margin: -14px -16px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+}
+
+details.card > summary:hover {
+  background: var(--row-hover);
 }
 
 details.card[open] > summary {
-  margin-bottom: 10px;
+  margin-bottom: -4px;
 }
 
 .splitview.has-detail .col-opt {
@@ -5136,27 +5172,8 @@ details.card[open] > summary {
 }
 
 summary.codeblock__head {
-  cursor: pointer;
-  list-style: none;
+  gap: 10px;
   margin-bottom: 0;
-}
-
-summary.codeblock__head::-webkit-details-marker {
-  display: none;
-}
-
-summary.codeblock__head::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid var(--muted);
-  border-bottom: 1.5px solid var(--muted);
-  transform: rotate(-45deg);
-  transition: transform 0.12s;
-}
-
-details[open] > summary.codeblock__head::before {
-  transform: rotate(45deg);
 }
 
 .codeblock__head h2 {
