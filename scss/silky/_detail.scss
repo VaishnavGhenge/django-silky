@@ -1,6 +1,6 @@
 // Detail pages: titled code blocks, header lists, source snippets and tracebacks.
 
-.rd-sections { max-width: 1100px; margin: 0 auto; display: grid; gap: 14px; }
+.rd-sections { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .rd-overview > .codeblock, .rd-overview > .tablewrap, .rd-overview > .alert, .rd-groups { margin-bottom: 14px; }
 .codeblock__head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .codeblock__head h2 { margin: 0; font-size: 14px; }

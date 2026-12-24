@@ -319,6 +319,14 @@ class Response(models.Model):
                 return raw_body
         return raw_body
 
+    @property
+    def raw_body_text(self):
+        match = re.search(r'charset=["\']?([\w.:-]+)', self.content_type or '', re.IGNORECASE)
+        try:
+            return self.raw_body_decoded.decode(match.group(1) if match else 'utf-8', errors='replace')
+        except LookupError:
+            return self.raw_body_decoded.decode('utf-8', errors='replace')
+
 
 # TODO rewrite docstring
 class SQLQueryManager(models.Manager):
