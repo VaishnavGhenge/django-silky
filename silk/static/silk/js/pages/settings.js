@@ -7,11 +7,13 @@
     document.querySelectorAll(selector).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute(attr) === value)); });
   }
   function refreshEditor() {
-    pressed('[data-editor]', 'data-editor', s.read('silky-editor', 'vscode'));
+    pressed('[data-editor]', 'data-editor', s.editor());
     s.linkEditors();
     var preview = document.getElementById('editor-preview');
-    if (preview) preview.textContent = preview.getAttribute('href') || 'nothing (links are off)';
+    if (preview) preview.textContent = s.editorHref(preview.dataset.editorFile, preview.dataset.editorLine)
+      || (s.editor() === 'none' ? 'nothing (links are off)' : 'the editor you pick on the first click');
   }
+  document.addEventListener('silky:editor', refreshEditor);
   function setCookie(name, value) {
     document.cookie = name + '=' + encodeURIComponent(value) + '; path=/; max-age=31536000; SameSite=Lax';
   }
@@ -41,7 +43,7 @@
 
   document.addEventListener('click', function (e) {
     var ed = e.target.closest('[data-editor]');
-    if (ed) { s.write('silky-editor', ed.dataset.editor); refreshEditor(); s.toast('Editor: ' + ed.textContent); return; }
+    if (ed) { s.setEditor(ed.dataset.editor); s.toast('Editor: ' + ed.firstChild.textContent); return; }
     var ch = e.target.closest('[data-charts]');
     if (ch) {
       s.write('silky-charts', ch.dataset.charts);

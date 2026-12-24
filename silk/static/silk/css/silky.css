@@ -1715,6 +1715,48 @@ kbd {
   transform: rotate(-45deg);
 }
 
+.menu__list.openwith {
+  position: fixed;
+  right: auto;
+  z-index: 45;
+  width: 250px;
+}
+
+.openwith__head {
+  margin: 0;
+  padding: 7px 10px 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.openwith__head small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.openwith button small {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.openwith .openwith__more {
+  margin-top: 4px;
+}
+
+.openwith .openwith__more::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -2px;
+  border-top: 1px solid var(--border);
+}
+
 .tablewrap {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -5203,6 +5245,13 @@ details.card[open] > summary {
   background: var(--surface);
   color: var(--text-2);
   transition: border-color 0.12s, background 0.12s;
+}
+
+.editor small {
+  margin-left: 6px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .editor:hover {
