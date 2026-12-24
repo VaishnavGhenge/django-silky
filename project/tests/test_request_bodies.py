@@ -1,4 +1,7 @@
 import base64
+import html
+import json
+import re
 
 from django.test import TestCase
 from django.urls import reverse
@@ -42,16 +45,29 @@ class TestResponseBodies(TestCase):
 
     def test_a_json_request_body_is_indented_even_when_stored_on_one_line(self):
         request = RequestMinFactory(raw_body='{"herd": {"cows": 120}}', body='{"herd": {"cows": 120}}')
-        html = self.client.get(reverse('silk:request_detail', args=[request.pk])).content.decode()
-        self.assertIn('{\n    &quot;herd&quot;: {\n        &quot;cows&quot;: 120\n    }\n}', html)
-        self.assertEqual(html.count('<h2>Request body</h2>'), 1)
-        self.assertNotIn('Raw request body', html)
-        self.assertIn('Django test client', html)
-        self.assertEqual(html.count('>Raw</a>'), 1)
+        page = self.client.get(reverse('silk:request_detail', args=[request.pk])).content.decode()
+        self.assertIn('{\n    &quot;herd&quot;: {\n        &quot;cows&quot;: 120\n    }\n}', page)
+        self.assertEqual(page.count('<h2>Request body</h2>'), 1)
+        self.assertNotIn('Raw request body', page)
+        self.assertEqual(page.count('>Raw</a>'), 1)
 
     def test_a_body_that_is_not_json_is_left_alone(self):
         for body in ('a=1&b=2', '{"cut": ', '12', '"text"'):
             self.assertEqual(pretty_json(body), body)
+
+    def test_a_long_body_is_cut_and_the_rest_can_be_loaded(self):
+        ids = list(range(5000))
+        request = RequestMinFactory(raw_body=json.dumps({'price': 10.0, 'ids': ids}))
+        resp = self.client.get(reverse('silk:request_detail', args=[request.pk]))
+        self.assertContains(resp, 'data-body-cut')
+        self.assertLess(len(resp.content), 80_000)
+        url = html.unescape(re.search(r'data-body-url="([^"]+)"', resp.content.decode()).group(1))
+        full = self.client.get(url)
+        self.assertEqual(full['Content-Type'], 'text/plain; charset=utf-8')
+        self.assertEqual(full['X-Content-Type-Options'], 'nosniff')
+        text = full.content.decode()
+        self.assertIn('    "price": 10.0,\n', text)
+        self.assertEqual(json.loads(text)['ids'], ids)
 
     def test_the_raw_page_shows_the_body_as_text(self):
         request = self.respond(b'plain text')

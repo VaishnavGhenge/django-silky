@@ -328,9 +328,9 @@ class TestRequestsPageWithTheN1Filter(TestCase):
             resp = self.client.get(reverse('silk:requests') + '?quick=n1')
         repeats = [q for q in ctx.captured_queries
                    if 'GROUP BY' in _sql(q) and '"pattern_hash"' in _sql(q)]
-        # The filtered page: one aggregate, two percentiles, the sparkline and
-        # the rows. The sidebar's N+1 count is the sixth.
-        self.assertLessEqual(len(repeats), 6, '\n'.join(_sql(q)[:120] for q in repeats))
+        # The filtered page: one aggregate, one percentile and the rows. The
+        # sidebar's N+1 count is the fourth.
+        self.assertLessEqual(len(repeats), 4, '\n'.join(_sql(q)[:120] for q in repeats))
 
         stats = resp.context['stats']
         expected = {str(reqs[name].pk) for name in ('n1_5', 'n1_3', 'dup')}

@@ -1,4 +1,4 @@
-{% load silk_filters %}
+{% load l10n %}{% localize off %}{% load silk_filters %}
 {# A request opened beside the requests list. Header first, then tabs that switch in place. #}
 <div class="rp" data-request-id="{{ silk_request.pk }}">
     <div class="rp-head">
@@ -15,13 +15,6 @@
         <div data-rp-pane="overview">{% include 'silk/inclusion/request_overview.html' %}</div>
         <div data-rp-pane="sql" hidden>
             {% if queries %}
-            {% with g=insights.repeated.0 %}{% if g %}
-            <div class="alert alert--warn" role="status">
-                <span><b>{% if g.kind == 'dup' %}Duplicate query:{% else %}Possible N+1:{% endif %}</b>
-                {% if g.kind == 'dup' %}identical query ran{% else %}the same query shape ran{% endif %} {{ g.count }} times ({{ g.total_ms|dur }} total){% if insights.repeated|length > 1 %}, plus {{ insights.repeated|length|add:"-1" }} more repeated pattern{{ insights.repeated|length|add:"-1"|pluralize }}{% endif %}.</span>
-                <button type="button" class="alert__link linkbtn" data-sql-view="grouped">Show grouped</button>
-            </div>
-            {% endif %}{% endwith %}
             <div class="rp-sqlbar">
                 <div class="seg" role="group" aria-label="SQL view">
                     <button type="button" data-sql-view="timeline" aria-pressed="true">Timeline</button>
@@ -53,8 +46,8 @@
             </div>
             {% else %}<div class="empty"><p class="muted">This request ran no queries.</p></div>{% endif %}
         </div>
-        <div data-rp-pane="request" hidden><div class="rp-io">{% include 'silk/inclusion/request_io_request.html' %}</div></div>
-        <div data-rp-pane="response" hidden><div class="rp-io">{% include 'silk/inclusion/request_io_response.html' %}</div></div>
+        <div data-rp-pane="request" hidden><div class="rp-io">{% include 'silk/inclusion/request_io_request.html' with in_tab=True %}</div></div>
+        <div data-rp-pane="response" hidden><div class="rp-io">{% include 'silk/inclusion/request_io_response.html' with in_tab=True %}</div></div>
         <div data-rp-pane="profile" hidden>
             {% if profiles %}
             <div class="occ">
@@ -70,4 +63,4 @@
             {% if not profiles and not silk_request.pyprofile %}<div class="empty"><p class="muted">Nothing was profiled in this request. Wrap code in <code>@silk_profile()</code>, or set <code>SILKY_PYTHON_PROFILER = True</code>.</p></div>{% endif %}
         </div>
     </div>
-</div>
+</div>{% endlocalize %}

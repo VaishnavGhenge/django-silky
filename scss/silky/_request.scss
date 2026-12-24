@@ -13,25 +13,27 @@
 .kpi span { display: block; font-size: 12px; color: var(--muted); }
 .kpi b { font: 600 18px var(--mono); }
 
-.split { margin-bottom: 14px; }
+.timesum { margin-bottom: 18px; }
+.timesum__head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 10px; font-size: 13px; }
+.timesum__total { font: 600 28px/1.1 var(--mono); letter-spacing: -.02em; }
 .split__bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--track); }
 .split__bar i { display: block; height: 100%; }
-.split__legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.split__legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 12px; color: var(--muted); margin-top: 6px; }
 .split__legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; background: var(--c); }
 
-.usualline { font-size: 13px; color: var(--text-2); margin: 0 0 14px; }
-.usualline code { font: 500 12px var(--mono); }
-.usual { color: var(--bad); font-weight: 600; margin-left: 6px; font-size: 12px; }
+.split__legend b { font: 600 12px var(--mono); color: var(--text); }
+.usual { color: var(--bad); font-weight: 600; }
 
 .fix { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; background: var(--surface); }
-.fix__head { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.fix__head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 13px; }
 .fix__loc { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font: 500 12px var(--mono); }
 .fix__line { display: block; margin-top: 8px; font: 12px/1.5 var(--mono); color: var(--text); background: var(--surface-2); border-radius: 6px; padding: 6px 8px; }
 .frame-via { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 .frame-via code { font: 12px var(--mono); color: var(--text-2); }
 .fix p { margin: 8px 0; font-size: 13px; color: var(--text-2); }
+.fix .fix__more { margin: 10px 0 0; }
 .fix__code { position: relative; }
-.fix__code pre { margin: 0; padding: 10px 80px 10px 12px; border-radius: 6px; background: var(--brand-soft); color: var(--text); font: 12px/1.6 var(--mono); white-space: pre-wrap; }
+.fix__code pre { margin: 0; padding: 10px 96px 10px 12px; border-radius: 6px; background: var(--brand-soft); color: var(--text); font: 12px/1.6 var(--mono); white-space: pre-wrap; }
 .fix__code .btn { position: absolute; top: 6px; right: 6px; }
 .btn--sm { height: 26px; font-size: 12px; }
 

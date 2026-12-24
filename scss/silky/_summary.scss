@@ -5,6 +5,7 @@
 .cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; margin-bottom: 16px; }
 .cols:has(.chartcard.is-collapsed) { align-items: start; }
 .cols--even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.sum-where { margin-top: 24px; }
 .secthead { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; }
 .secthead h2 { margin: 0; font-size: 15px; }
 .menu__list--left { left: 0; right: auto; min-width: 280px; max-height: 320px; overflow: auto; }
@@ -47,7 +48,6 @@
 .why { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; }
 .why--bad { color: var(--bad); background: var(--bad-bg); } .why--warn { color: var(--warn); background: var(--warn-bg); }
 .focus__share { font: 600 15px var(--mono); text-align: right; }
-.focus__share small { display: block; font: 400 11px var(--sans); color: var(--muted); }
 
 .share { display: flex; align-items: center; gap: 8px; justify-content: flex-end; font-size: 12px; }
 .share__bar { width: 54px; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }

@@ -231,31 +231,12 @@ class RequestsView(View):
                                         lambda: qs.filter(n_plus_one_q(n1_min)).count())
         return {
             'n1': n1,
-            'spark': self._spark(qs),
             'count': count,
-            'p50': pct(0.5),
             'p95': pct(0.95),
             'avg_queries': agg['avg_queries'] or 0,
             'errors': errors,
             'error_rate': errors / count * 100,
         }
-
-    SPARK_BUCKETS = 40
-    SPARK_MAX = 20000
-
-    def _spark(self, qs):
-        """SVG path (120x28 box) of request counts over time for the filtered set, newest SPARK_MAX."""
-        times = list(qs.order_by('-start_time').values_list('start_time', flat=True)[:self.SPARK_MAX])
-        if len(times) < 2:
-            return ''
-        lo, hi = times[-1], times[0]
-        span = (hi - lo).total_seconds() or 1
-        counts = [0] * self.SPARK_BUCKETS
-        for t in times:
-            counts[min(self.SPARK_BUCKETS - 1, int((t - lo).total_seconds() / span * self.SPARK_BUCKETS))] += 1
-        top = max(counts) or 1
-        step = 120 / (self.SPARK_BUCKETS - 1)
-        return ' '.join(f"{'L' if i else 'M'}{i * step:.1f} {26 - c / top * 24:.1f}" for i, c in enumerate(counts))
 
     def _method_chips(self):
         """Recorded methods with their request counts, common methods first."""

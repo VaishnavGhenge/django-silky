@@ -30,7 +30,7 @@
     </div>
 
     {% if n_plus_one and n_plus_one.has_n_plus_one %}
-    <div class="alert alert--warn"><span><b>{{ n_plus_one.groups|length }} repeated pattern{{ n_plus_one.groups|length|pluralize }}</b> account for {{ n_plus_one.flagged_query_ids|length }} queries. The Overview tab suggests a fix for the most repeated one.</span></div>
+    <h2 class="h3 h3--row">Repeated queries{% if silk_request and not profile %} <a class="small" href="{% url 'silk:request_detail' request_id=silk_request.pk %}">See the likely fix</a>{% endif %}</h2>
     <div class="groups rd-groups">
         {% for group in n_plus_one.groups %}
         <a class="group" href="{% url 'silk:sql' %}?p={{ group.representative.pattern_hash }}" title="See this pattern across requests">
@@ -43,13 +43,14 @@
     {% endif %}
 
     {% if items %}
+    {% if n_plus_one and n_plus_one.has_n_plus_one %}<h2 class="h3 h3--row">All queries</h2>{% endif %}
     <div class="tablewrap">
         <table class="reqs">
             <thead><tr><th class="c-90">At</th><th>Query</th><th class="num c-80">Joins</th><th class="num c-140">Time</th></tr></thead>
             <tbody>
             {% for q in items %}
             {% sql_detail_url silk_request profile q as detail_url %}
-            <tr{% if n_plus_one_ids and q.pk in n_plus_one_ids %} class="is-repeat"{% endif %}>
+            <tr>
                 {% with at=q.offset_ms|offset %}<td class="mono small nowrap" title="{% if at %}Started this long after the request{% else %}Start time falls outside the request{% endif %}">{{ at|default:"·" }}</td>{% endwith %}
                 <td class="c-path-cell">
                     <a class="row-link pat" href="{{ detail_url }}"><span class="sqltype t-{{ q.query|sql_type }}">{{ q.query|sql_type }}</span><code>{{ q.tables_involved|join:", "|default:"·" }}</code>{% if n_plus_one_ids and q.pk in n_plus_one_ids %} <span class="flag">repeated</span>{% endif %}</a>

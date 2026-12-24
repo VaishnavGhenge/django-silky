@@ -3,12 +3,31 @@
 .rd-sections { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .rd-overview > .codeblock, .rd-overview > .tablewrap, .rd-overview > .alert, .rd-groups { margin-bottom: 14px; }
 .codeblock__head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+summary.codeblock__head { cursor: pointer; list-style: none; margin-bottom: 0; }
+summary.codeblock__head::-webkit-details-marker { display: none; }
+summary.codeblock__head::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); transition: transform .12s; }
+details[open] > summary.codeblock__head::before { transform: rotate(45deg); }
 .codeblock__head h2 { margin: 0; font-size: 14px; }
 .codeblock__head .btn { margin-left: auto; }
 .codeblock__head .btn + .btn { margin-left: 0; }
 .code--block { margin: 0; padding: 0; max-height: 480px; overflow: auto; white-space: pre; word-break: normal; }
 .code--block code { display: block; padding: 10px 12px; font: 12px/1.6 var(--mono); background: none; }
 .code--block .hljs { padding: 10px 12px; background: none; font-size: 12px; }
+
+// Bodies (components/body.js): one row per line, with a fold button in the margin of a JSON block.
+.body__text { max-height: none; }
+[data-body] h2 { margin-right: auto; }
+[data-body] .codeblock__head .btn { margin-left: 0; }
+.bl { display: block; position: relative; min-height: 1.6em; }
+[data-body] .bl { padding-left: 14px; }
+.bl__fold { position: absolute; left: -6px; top: 0; width: 20px; height: 1.6em; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 4px; }
+.bl__fold::before { content: ""; position: absolute; left: 6px; top: 6px; width: 5px; height: 5px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); }
+.bl__fold[aria-expanded="true"]::before { transform: rotate(45deg); top: 5px; }
+.bl__fold:hover { background: var(--row-hover); }
+.bl__count { margin: 0 6px; padding: 0 6px; border-radius: 4px; background: var(--track); color: var(--text-2); font: 11px var(--sans); }
+.j-key { color: var(--code-attr); } .j-str { color: var(--code-string); } .j-num { color: var(--code-number); } .j-lit { color: var(--code-keyword); }
+.body__foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.body__foot[hidden] { display: none; }
 
 .kv { display: grid; grid-template-columns: minmax(140px, max-content) minmax(0, 1fr); margin: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; font-size: 12px; }
 .kv dt, .kv dd { margin: 0; padding: 6px 10px; border-bottom: 1px solid var(--border); }
@@ -33,7 +52,6 @@
 .tb__src:hover { color: var(--link) !important; }
 .tb__code { display: block; margin: 3px 0 0; font: 12px/1.5 var(--mono); white-space: pre-wrap; }
 .tb:not(.tb--app) .tb__code { opacity: .7; }
-tr.is-repeat td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 select.input { padding-right: 6px; }
 
 .rawpage { margin: 0; padding: 16px; background: var(--bg); color: var(--text); }

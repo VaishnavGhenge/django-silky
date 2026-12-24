@@ -54,7 +54,7 @@ class TestSettingsPage(TestCase):
     def test_n1_repeat_count_uses_cookie(self):
         RequestMinFactory()
         self.client.cookies['silky-n1-min'] = '6'
-        self.assertContains(self.client.get(reverse('silk:requests')), 'same query run 6+ times')
+        self.assertContains(self.client.get(reverse('silk:requests')), 'Same query run 6+ times')
         self.assertContains(self.client.get(reverse('silk:cleardb')), 'id="n1-min" min="2" max="50" step="1" value="6"')
 
     def test_run_gc_reports_removed_count(self):

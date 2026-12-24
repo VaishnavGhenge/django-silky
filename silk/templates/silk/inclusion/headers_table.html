@@ -1,6 +1,6 @@
-<section class="card codeblock">
-    <div class="codeblock__head"><h2>{{ title }}</h2><span class="muted small">{{ headers|length }}</span></div>
+<details class="card codeblock"{% if open %} open{% endif %}>
+    <summary class="codeblock__head"><h2>{{ title }}</h2><span class="muted small">{{ headers|length }}</span></summary>
     <dl class="kv">
         {% for k, v in headers.items %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}
     </dl>
-</section>
+</details>

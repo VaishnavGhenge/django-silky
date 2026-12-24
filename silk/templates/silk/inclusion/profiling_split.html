@@ -1,7 +1,7 @@
-{% load silk_filters %}
+{% load l10n %}{% localize off %}{% load silk_filters %}
 <div id="split" class="splitview{% if detail or cprofile %} has-detail{% endif %}">
     <section class="splitview__main">
-        <input type="hidden" name="tab" value="{% if tab == 'cprofile' %}cprofile{% endif %}">
+        <input type="hidden" name="tab" value="{{ tab }}">
         <input type="hidden" name="sort" value="{% if sort != 'total' %}{{ sort }}{% endif %}">
 
         <div class="filters">
@@ -11,7 +11,7 @@
             </label>
             {% if not silk_request %}
             <div class="seg" role="group" aria-label="View">
-                <button type="button" data-set-field="tab" data-value="" aria-pressed="{% if tab == 'blocks' %}true{% else %}false{% endif %}">Code blocks <span class="count">{{ blocks|length }}</span></button>
+                <button type="button" data-set-field="tab" data-value="blocks" aria-pressed="{% if tab == 'blocks' %}true{% else %}false{% endif %}">Code blocks <span class="count">{{ blocks|length }}</span></button>
                 <button type="button" data-set-field="tab" data-value="cprofile" aria-pressed="{% if tab == 'cprofile' %}true{% else %}false{% endif %}">cProfile <span class="count">{{ cprofile_count|num }}</span></button>
             </div>
             {% endif %}
@@ -43,10 +43,10 @@
                         {% if b.file_path %}<a class="loc-link" data-editor-file="{{ b.file_path }}" data-editor-line="{{ b.line_num|default:1 }}" href="vscode://file{{ b.file_path }}:{{ b.line_num|default:1 }}" title="Open in editor">{% if b.func_name %}{{ b.func_name }}() · {% endif %}{{ b.file_path|app_path }}{% if b.line_num %}:{{ b.line_num }}{% endif %}</a>{% elif b.func_name %}<div class="view">{{ b.func_name }}()</div>{% endif %}
                     </td>
                     <td class="num mono">{{ b.runs|num }}</td>
-                    <td class="num"><div class="timecell t-{% time_tier b.avg %}"><b>{{ b.total|dur }}</b><span class="timebar"><i style="width:{{ b.bar|floatformat:'1' }}%"></i></span></div></td>
+                    <td class="num"><div class="timecell t-{% time_tier b.avg %}"><b>{{ b.total|dur }}</b><span class="timebar"><i style="width:{{ b.bar|floatformat:'1u' }}%"></i></span></div></td>
                     <td class="num mono">{{ b.avg|dur }}</td>
                     <td class="num mono col-opt">{{ b.max|dur }}</td>
-                    <td class="num col-opt"><div class="share"><span class="share__bar"><i style="width:{{ b.sql_share|floatformat:'1' }}%"></i></span><span class="mono">{{ b.sql_share|floatformat:"0" }}%</span></div></td>
+                    <td class="num col-opt"><div class="share"><span class="share__bar"><i style="width:{{ b.sql_share|floatformat:'1u' }}%"></i></span><span class="mono">{{ b.sql_share|floatformat:"0" }}%</span></div></td>
                 </tr>
                 {% endfor %}
                 </tbody>
@@ -110,7 +110,7 @@
                 <div class="kpi"><span>Avg queries</span><b>{{ s.avg_q|floatformat:"1" }}</b></div>
             </div>
             <div class="split">
-                <div class="split__bar"><i style="width:{{ s.sql_share|floatformat:'0' }}%;background:var(--bar-sql)"></i><i style="flex:1;background:var(--bar-py)"></i></div>
+                <div class="split__bar"><i style="width:{{ s.sql_share|floatformat:'0u' }}%;background:var(--bar-sql)"></i><i style="flex:1;background:var(--bar-py)"></i></div>
                 <div class="split__legend"><span style="--c:var(--bar-sql)">SQL {{ s.sql_share|floatformat:"0" }}%</span><span style="--c:var(--bar-py)">Python and other</span></div>
             </div>
             {% if d.hist.bars %}
@@ -154,7 +154,7 @@
             </div>
             <div class="fnlist">
                 {% for f in c.rows|slice:":150" %}
-                <div class="fn"><div class="fn__bar" style="width:{{ f.bar|floatformat:'1' }}%"></div>
+                <div class="fn"><div class="fn__bar" style="width:{{ f.bar|floatformat:'1u' }}%"></div>
                     <div class="fn__row"><span class="fn__name">{{ f.name }}</span><span class="fn__file">{% if f.file %}{{ f.file|app_path }}:{{ f.line }}{% endif %}</span><span class="fn__calls">{{ f.ncalls }}×</span><span class="fn__ms">{{ f.value|dur }}</span></div>
                 </div>
                 {% empty %}<p class="muted">The output could not be parsed. <a href="{% url 'silk:cprofile' request_id=r.pk %}">See the raw output.</a></p>
@@ -163,4 +163,4 @@
         </div>
     </aside>
     {% endwith %}{% endif %}
-</div>
+</div>{% endlocalize %}
