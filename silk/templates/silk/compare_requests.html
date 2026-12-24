@@ -21,7 +21,7 @@
         {% if only_changes %}<a class="btn btn--sm" href="?all=1">Show unchanged too</a>{% else %}<a class="btn btn--sm" href="?">Only changes</a>{% endif %}
     </div>
     <div class="tablewrap">
-        <table class="reqs cmplist">
+        <table class="reqs rowcards">
             <thead><tr><th>Pattern</th><th class="num c-100">Calls</th><th class="num c-160">Time</th><th class="num c-110">Change</th></tr></thead>
             <tbody>
             {% if only_changes %}{% with rows=changed %}{% include 'silk/inclusion/compare_diff_rows.html' %}{% endwith %}

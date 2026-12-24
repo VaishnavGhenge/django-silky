@@ -34,6 +34,7 @@
   --bar-sql: #44b78b;
   --bar-py: #a7c4b6;
   --bar-dup: #e0a33a;
+  --src-app: #e0702e;
   --cmp-a: var(--info);
   --code-bg: #f6f8fa;
   --code-text: #24292f;
@@ -2155,6 +2156,27 @@ kbd {
     font: 400 12px var(--sans);
     color: var(--muted);
   }
+  .reqs.rowcards tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+  }
+  .reqs.rowcards td {
+    display: block;
+    font-size: 12px;
+  }
+  .reqs.rowcards td:first-child {
+    flex: 0 0 100%;
+    min-width: 0;
+    font-size: inherit;
+  }
+  .reqs.rowcards td[data-label]::before {
+    content: attr(data-label);
+    margin-right: 5px;
+    font: 400 12px var(--sans);
+    color: var(--muted);
+  }
 }
 #req-split.has-detail {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -3822,6 +3844,447 @@ details.card[open] > summary {
   text-decoration: underline;
 }
 
+.o-app {
+  --c: var(--src-app);
+}
+
+.o-db {
+  --c: var(--bar-sql);
+}
+
+.o-lib {
+  --c: var(--bar-py);
+}
+
+.o-rep {
+  --c: var(--bar-dup);
+}
+
+.o-other {
+  --c: var(--track);
+}
+
+.chart__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.chart__head .card__title, .chart__head .split__legend {
+  margin: 0;
+}
+
+.chart__foot {
+  margin: 10px 0 0;
+}
+
+.tip {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-width: 340px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.tip[hidden] {
+  display: none;
+}
+
+.tip b {
+  font: 600 14px var(--mono);
+  color: var(--text);
+}
+
+.tip span, .tip small {
+  overflow-wrap: anywhere;
+}
+
+.tip small {
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+
+.ownsplit {
+  margin-bottom: 16px;
+}
+
+.split__bar--tall {
+  height: 24px;
+  gap: 2px;
+  background: none;
+  border-radius: 4px;
+}
+
+.split__bar i[class*=o-] {
+  background: var(--c);
+}
+
+.flame {
+  position: relative;
+  margin-top: 10px;
+  overflow: hidden;
+}
+
+.flame__f, .tline__b {
+  position: absolute;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--surface);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--c) 42%, var(--surface));
+  color: var(--text) !important;
+  font: 11px/20px var(--mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.flame__f {
+  transition: left 0.18s ease-out, width 0.18s ease-out;
+  container-type: inline-size;
+  padding: 0;
+}
+
+.flame__f[hidden] {
+  display: none;
+}
+
+.flame__f b, .tline__b b {
+  display: block;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flame__f b {
+  padding: 0 6px;
+}
+
+.flame__f.o-app b, .tline__b.is-current b {
+  font-weight: 700;
+}
+
+.flame__f.is-parent {
+  opacity: 0.55;
+}
+
+@container (max-width: 34px) {
+  .flame__f b {
+    display: none;
+  }
+}
+.flame__f:hover, .flame__f:focus-visible, .tline__b:hover, .tline__b:focus-visible {
+  background: color-mix(in srgb, var(--c) 75%, var(--surface));
+  outline: none;
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flame__f {
+    transition: none;
+  }
+}
+.tline {
+  margin-bottom: 16px;
+}
+
+.tline__plot {
+  position: relative;
+  margin-top: 12px;
+  padding: 22px 0 4px;
+}
+
+.tline__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--border);
+}
+
+.tline__tick em {
+  position: absolute;
+  left: 5px;
+  top: 0;
+  font: 11px var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.tline__lanes {
+  position: relative;
+  margin-top: 4px;
+}
+
+.tline__b {
+  min-width: 3px;
+}
+
+.tline__b.is-current {
+  background: color-mix(in srgb, var(--c) 75%, var(--surface));
+}
+
+.tline__b.is-bad {
+  box-shadow: inset 0 0 0 1px var(--bad), 0 0 0 1px var(--surface);
+}
+
+.tline__sql {
+  position: relative;
+  height: 24px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--track) 45%, transparent);
+}
+
+.tline__q {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  min-width: 2px;
+  border-radius: 1px;
+  background: var(--c);
+}
+
+.tline__q::before {
+  content: "";
+  position: absolute;
+  inset: -3px -3px;
+}
+
+.tline__q:hover, .tline__q:focus-visible {
+  outline: 2px solid var(--text);
+  z-index: 1;
+}
+
+.c-total {
+  width: 26%;
+}
+
+.c-strip {
+  width: 44%;
+}
+
+.timecell--bar {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.timecell--bar b {
+  flex: 0 0 60px;
+}
+
+.c-strip .strip {
+  margin-top: 2px;
+}
+
+.strip {
+  position: relative;
+  display: block;
+  height: 22px;
+  margin: 0 8px;
+}
+
+.strip--axis {
+  height: 14px;
+}
+
+.strip--axis em {
+  position: absolute;
+  transform: translateX(-50%);
+  font: 400 10.5px var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.strip s {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  border-left: 1px solid var(--border);
+}
+
+.strip i {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--src-app) 60%, transparent);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+
+.strip i.is-bad, .scatter a.is-bad {
+  background: var(--bad);
+}
+
+.sharebar {
+  display: block;
+  width: 100%;
+  height: 8px;
+}
+
+.sharebar > span {
+  display: flex;
+  gap: 2px;
+  height: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.sharebar > span {
+  min-width: 3px;
+}
+
+.splitview.has-detail .dot-key {
+  display: none;
+}
+
+.sharebar i {
+  background: var(--c);
+}
+
+.sharebar i:last-child {
+  flex: 1;
+}
+
+@media (max-width: 760px) {
+  .reqs.rowcards td:has(.sharebar), .reqs.rowcards .c-dots {
+    flex: 0 0 100%;
+  }
+  .reqs.rowcards td:has(.sharebar) {
+    order: 1;
+  }
+  .reqs.rowcards .c-dots {
+    order: 2;
+  }
+}
+.dot-key::before {
+  border-radius: 50% !important;
+  background: color-mix(in srgb, var(--src-app) 60%, transparent) !important;
+}
+
+.scatter {
+  position: relative;
+  height: 150px;
+  margin: 34px 6px 0;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.scatter a {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: 0 0 -4.5px -4.5px;
+  border-radius: 50%;
+  background: var(--src-app);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.scatter a::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.scatter a:hover, .scatter a:focus-visible {
+  outline: 2px solid var(--text);
+  z-index: 2;
+}
+
+.scatter__top {
+  position: absolute;
+  top: -26px;
+  left: -6px;
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+
+.scatter__avg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1.5px dashed var(--muted);
+}
+
+.scatter__avg em {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  font: 11px var(--mono);
+  color: var(--text-2);
+  background: var(--surface);
+  padding: 0 3px;
+}
+
+.scatter + .hist__axis {
+  margin-top: 8px;
+}
+
+.detail .split {
+  margin: 16px 0;
+}
+
+.chartbox {
+  position: relative;
+}
+
+.chart__slots {
+  position: absolute;
+  inset: 0 0 0 60px;
+  overflow: hidden;
+}
+
+.chart__slots span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+
+.chart__slots i {
+  position: absolute;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 0 0 2px var(--surface);
+  opacity: 0;
+}
+
+.chart__slots span:hover::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--border-strong);
+}
+
+.chart__slots span:hover i {
+  opacity: 1;
+}
+
+.act i:hover, .hist i:hover, .heat i[data-tip]:hover {
+  outline: 2px solid var(--text);
+  outline-offset: -1px;
+}
+
 .cmp-page {
   max-width: 1200px;
   margin: 0 auto;
@@ -4153,27 +4616,6 @@ details.card[open] > summary {
   }
   .cmp-page .cmptable th:last-child, .cmp-page .cmptable td:last-child {
     width: 34%;
-  }
-  .cmp-page .cmplist tbody tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 16px;
-  }
-  .cmp-page .cmplist td {
-    display: block;
-    font-size: 12px;
-  }
-  .cmp-page .cmplist td:first-child {
-    flex: 0 0 100%;
-    min-width: 0;
-    font-size: inherit;
-  }
-  .cmp-page .cmplist td[data-label]::before {
-    content: attr(data-label);
-    margin-right: 5px;
-    font: 400 12px var(--sans);
-    color: var(--muted);
   }
 }
 .c-100 {

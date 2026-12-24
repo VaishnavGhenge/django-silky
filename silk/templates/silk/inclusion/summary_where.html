@@ -24,7 +24,7 @@
                 <div class="plot__y">{% for t in scatter.yticks %}<span style="bottom:{{ t.pct|floatformat:'1u' }}%">{{ t.label|dur }}</span>{% endfor %}</div>
                 <div class="plot__area">
                     {% for t in scatter.yticks %}<i class="plot__grid" style="bottom:{{ t.pct|floatformat:'1u' }}%"></i>{% endfor %}
-                    {% for d in scatter.dots %}<a class="dot {{ d.cls }}" href="{% url 'silk:request_detail' request_id=d.id %}" style="left:{{ d.x|floatformat:'1u' }}%;bottom:{{ d.y|floatformat:'1u' }}%" title="{{ d.title }}"></a>{% endfor %}
+                    {% for d in scatter.dots %}<a class="dot {{ d.cls }}" href="{% url 'silk:request_detail' request_id=d.id %}" style="left:{{ d.x|floatformat:'1u' }}%;bottom:{{ d.y|floatformat:'1u' }}%" data-tip="{{ d.ms|dur }}" data-tip-name="{{ d.name }}" data-tip-more="{{ d.q }} quer{{ d.q|pluralize:'y,ies' }}" aria-label="{{ d.name }}, {{ d.ms|dur }}"></a>{% endfor %}
                 </div>
                 <div class="plot__x">{% for x in scatter.xticks %}<span>{{ x }}</span>{% endfor %}</div>
             </div>
@@ -40,7 +40,7 @@
             <div class="plot">
                 <div class="plot__y">{% for t in heatmap.yticks %}<span style="bottom:{{ t.pct|floatformat:'1u' }}%">{{ t.label|dur }}</span>{% endfor %}</div>
                 <div class="heat" style="grid-template-columns:repeat({{ heatmap.ncols }},1fr)">
-                    {% for col in heatmap.columns %}<div class="heat__col">{% for c in col %}<i{% if c.n %} style="background:color-mix(in srgb, var(--brand) {{ c.alpha }}%, transparent)"{% endif %} title="{{ c.n }} request{{ c.n|pluralize }}, {{ c.lo|floatformat:'0' }} to {{ c.hi|dur }}"></i>{% endfor %}</div>{% endfor %}
+                    {% for col in heatmap.columns %}<div class="heat__col">{% for c in col %}<i{% if c.n %} style="background:color-mix(in srgb, var(--brand) {{ c.alpha }}%, transparent)"{% endif %}{% if c.n %} data-tip="{{ c.n }} request{{ c.n|pluralize }}" data-tip-name="{{ c.lo|dur }} to {{ c.hi|dur }}"{% endif %}></i>{% endfor %}</div>{% endfor %}
                 </div>
                 <div class="plot__x plot__x--ends"><span>{{ heatmap.first|date:"M j" }}</span><span>{{ heatmap.last|date:"M j" }}</span></div>
             </div>

@@ -26,6 +26,8 @@
         {% include 'silk/inclusion/time_split.html' with total=profile.time_taken %}
     </div>
 
+    {% if timeline.blocks|length > 1 or timeline.queries %}{% include 'silk/inclusion/timeline.html' with current=profile.pk %}{% endif %}
+
     <section class="card">
         <div class="card__title">{% if profile.file_path %}<span class="mono">{{ profile.file_path|app_path }}{% if profile.line_num %}:{{ profile.line_num }}{% if profile.end_line_num %} to {{ profile.end_line_num }}{% endif %}{% endif %}</span>{% else %}Location{% endif %}</div>
         {% if code %}
@@ -37,8 +39,5 @@
         {% endif %}
     </section>
 
-    {% if silk_request.prof_file %}
-        {% include 'silk/inclusion/callgraph.html' %}
-    {% endif %}
 </div>
 {% endblock %}

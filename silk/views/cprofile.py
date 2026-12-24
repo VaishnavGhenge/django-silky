@@ -4,7 +4,7 @@ from django.views.generic import View
 
 from silk.auth import login_possibly_required, permissions_possibly_required
 from silk.models import Request
-from silk.utils.profiling_data import parse_cprofile
+from silk.utils.profiling_data import cprofile_page
 
 
 class CProfileView(View):
@@ -17,6 +17,6 @@ class CProfileView(View):
         context = {
             'silk_request': silk_request,
             'request': request,
-            'cprofile': parse_cprofile(silk_request.pyprofile, request.GET.get('cs', 'cumtime'))}
+            'cprofile': cprofile_page(silk_request, request.GET.get('cs', 'cumtime'))}
 
         return render(request, 'silk/cprofile.html', context)

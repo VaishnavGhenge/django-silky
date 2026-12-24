@@ -1,7 +1,7 @@
 {% load silk_filters %}
 {# SQL against the rest of the time. Without queries there is nothing to split, so the total is not repeated. #}
 {% if total and queries %}
-<div class="split__bar" aria-hidden="true"><i style="width:{{ sql_pct|floatformat:'0u' }}%;background:var(--bar-sql)"></i><i style="flex:1;background:var(--bar-py)"></i></div>
+<div class="split__bar" aria-hidden="true"><i style="width:{{ sql_pct|floatformat:'0u' }}%;background:var(--bar-sql)" data-tip="{{ sql_ms|dur }}" data-tip-name="SQL"></i><i style="flex:1;background:var(--bar-py)" data-tip="{{ other_ms|dur }}" data-tip-name="Python and other"></i></div>
 {% endif %}
 <div class="split__legend">
     {% if queries %}<span style="--c:var(--bar-sql)">SQL <b>{{ sql_ms|dur }}</b>, <a href="{{ sql_tab }}">{{ queries }} quer{{ queries|pluralize:"y,ies" }}</a>{% if repeated %} ({{ repeated }} repeated){% endif %}</span>

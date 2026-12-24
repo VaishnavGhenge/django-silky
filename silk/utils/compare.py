@@ -253,7 +253,7 @@ def _activity(ranges, ep):
     for i, c in enumerate(counts):
         mid = lo + width * (i + .5)
         side = 'in-a' if ranges[0][0] <= mid < ranges[0][1] else 'in-b' if ranges[1][0] <= mid < ranges[1][1] else ''
-        bars.append({'h': max(8, round(c / top * 100)) if c else 0, 'cls': side, 'n': c})
+        bars.append({'h': max(8, round(c / top * 100)) if c else 0, 'cls': side, 'n': c, 'at': lo + width * i})
     return {'bars': bars, 'lo': lo, 'hi': hi}
 
 

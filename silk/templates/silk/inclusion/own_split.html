@@ -1,0 +1,6 @@
+{% load silk_filters %}
+{# Own time by origin, from flame.own_time_split(). #}
+<div class="ownsplit">
+    <div class="split__bar split__bar--tall" aria-hidden="true">{% for p in split %}<i class="o-{{ p.key }}" style="width:{{ p.pct|floatformat:'1u' }}%" data-tip="{{ p.ms|dur }}" data-tip-name="{{ p.label }}"></i>{% endfor %}</div>
+    <div class="split__legend">{% for p in split %}<span class="o-{{ p.key }}">{{ p.label }} <b>{% if p.pct < 1 %}under 1{% else %}{{ p.pct|floatformat:"0" }}{% endif %}%</b></span>{% endfor %}</div>
+</div>

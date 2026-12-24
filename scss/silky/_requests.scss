@@ -35,6 +35,12 @@
   .reqs .timebar { width: 90px; }
   .reqs td:nth-child(5) .qcell { justify-content: flex-start; }
   .reqs td:nth-child(5) .qcell::after { content: "queries"; font: 400 12px var(--sans); color: var(--muted); }
+
+  // Other tables: the name on its own line, then each value after its label.
+  .reqs.rowcards tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+  .reqs.rowcards td { display: block; font-size: 12px; }
+  .reqs.rowcards td:first-child { flex: 0 0 100%; min-width: 0; font-size: inherit; }
+  .reqs.rowcards td[data-label]::before { content: attr(data-label); margin-right: 5px; font: 400 12px var(--sans); color: var(--muted); }
 }
 
 // ── Side panel ───────────────────────────────────────────────────

@@ -12,7 +12,7 @@
             <div class="chartcard__head"><div class="card__title">DB time by table <span class="muted">· {% if f.table %}showing <code>{{ f.table }}</code> only, click again to clear{% else %}click a table to filter patterns{% endif %}</span></div><button type="button" class="chartcard__toggle" data-chart-toggle>Hide</button></div>
             <div class="tbars chartcard__body">
                 {% for t in tables %}
-                <button type="button" class="tbar{% if f.table == t.table %} is-on{% endif %}" data-set-field="table" data-value="{{ t.table }}" aria-pressed="{% if f.table == t.table %}true{% else %}false{% endif %}">
+                <button type="button" data-tip="{{ t.total|dur }}" data-tip-name="{{ t.table }}" data-tip-more="{{ t.calls|num }} quer{{ t.calls|pluralize:'y,ies' }}" class="tbar{% if f.table == t.table %} is-on{% endif %}" data-set-field="table" data-value="{{ t.table }}" aria-pressed="{% if f.table == t.table %}true{% else %}false{% endif %}">
                     <code>{{ t.table }}</code><span class="tbar__track"><i style="width:{{ t.bar }}%"></i></span>
                     <span class="tbar__ms">{{ t.total|dur }}</span><span class="tbar__pct">{{ t.share|floatformat:"0" }}%</span>
                 </button>
@@ -113,7 +113,7 @@
             {% endif %}
             {% if d.hist.bars %}
             <h2 class="h3">Duration spread</h2>
-            <div class="hist" aria-hidden="true">{% for b in d.hist.bars %}<i style="height:{{ b }}%"></i>{% endfor %}</div>
+            <div class="hist" aria-hidden="true">{% for b in d.hist.bars %}<i style="height:{{ b.h }}%"{% if b.n %} data-tip="{{ b.n|num }} quer{{ b.n|pluralize:'y,ies' }}" data-tip-name="{{ b.lo|dur }} to {{ b.hi|dur }}"{% endif %}></i>{% endfor %}</div>
             <div class="hist__axis"><span>0</span><span>{{ d.hist.max|dur }}</span></div>
             {% endif %}
             <h2 class="h3">Requests running it ({{ d.stats.requests|num }})</h2>

@@ -35,7 +35,7 @@ def _stdlib_dirs():
 _STDLIB_DIRS = _stdlib_dirs()
 
 
-def _is_app_file(path):
+def is_app_file(path):
     if 'site-packages' in path or path.startswith(_SILK_DIR) or path.startswith(_STDLIB_DIRS):
         return False
     lib_path = os.environ.get('VIRTUAL_ENV') or sys.prefix
@@ -60,7 +60,7 @@ def parse_frames(traceback):
             'line': int(m.group('line')),
             'func': m.group('func'),
             'code': '' if _FRAME.search(nxt) else nxt,
-            'app': _is_app_file(m.group('file')),
+            'app': is_app_file(m.group('file')),
         })
     return frames
 

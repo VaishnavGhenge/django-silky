@@ -159,6 +159,18 @@ def dur(ms):
 
 
 @register.filter
+def tick(ms):
+    """An axis label without padding zeros: '0', '2.5 ms', '10 s'."""
+    return '%g s' % (ms / 1000) if ms >= 1000 else '%g ms' % ms if ms else '0'
+
+
+@register.filter
+def flame_height(rows):
+    """Pixel offset of row `rows` in the flame graph and the timeline: 22 px per row."""
+    return int(rows) * 22
+
+
+@register.filter
 def dur_num(ms):
     from silk.utils.fmt import ms_parts
     return ms_parts(ms)[0]

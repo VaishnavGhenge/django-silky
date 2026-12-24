@@ -4,6 +4,8 @@ from django.views.generic import View
 
 from silk.auth import login_possibly_required, permissions_possibly_required
 from silk.models import Profile
+from silk.utils import prefs
+from silk.utils.timeline import timeline
 from silk.views.code import _code_context
 
 
@@ -21,6 +23,9 @@ class ProfilingDetailView(View):
             profile = get_object_or_404(Profile, pk=profile_id, request__pk=request_id)
         else:
             profile = get_object_or_404(Profile, pk=profile_id)
+        during = Profile.objects.filter(request=profile.request) if profile.request_id else Profile.objects.filter(pk=profile.pk)
+        context['timeline'] = timeline(profile.start_time, profile.time_taken, during, profile.queries.all(),
+                                       prefs.thresholds(request)['n1_min'])
         file_path = profile.file_path
         line_num = profile.line_num
 

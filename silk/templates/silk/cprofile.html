@@ -21,17 +21,21 @@
     </div>
 
     {% if silk_request.pyprofile %}
+    {% if cprofile.split %}{% include 'silk/inclusion/own_split.html' with split=cprofile.split %}{% endif %}
+    {% if cprofile.flame %}{% include 'silk/inclusion/flame.html' with flame=cprofile.flame %}
+    {% elif not silk_request.prof_file %}<p class="note">Set <code>SILKY_PYTHON_PROFILER_BINARY = True</code> to get a flame graph of new requests here.</p>
+    {% else %}<p class="note">No flame graph: the .prof file of this request could not be read on this host.</p>{% endif %}
     {% if cprofile.rows %}
-    <section class="card">
-        <div class="card__title">Where Python spent its time</div>
-        <div class="seg" role="group" aria-label="Sort functions">
-            <a role="button" href="?" aria-pressed="{% if cprofile.sort == 'cumtime' %}true{% else %}false{% endif %}">Cumulative</a>
+    <details class="card"{% if not cprofile.flame or request.GET.cs %} open{% endif %}>
+        <summary class="card__title">Functions</summary>
+        <div class="seg" style="margin-top:12px" role="group" aria-label="Sort functions">
+            <a role="button" href="?cs=cumtime" aria-pressed="{% if cprofile.sort == 'cumtime' %}true{% else %}false{% endif %}">Cumulative</a>
             <a role="button" href="?cs=tottime" aria-pressed="{% if cprofile.sort == 'tottime' %}true{% else %}false{% endif %}">Own time</a>
         </div>
         <div class="fnlist" style="margin-top:12px">
             {% include 'silk/inclusion/cprofile_list.html' with rows=cprofile.rows %}
         </div>
-    </section>
+    </details>
     {% endif %}
 
     {% if silk_request.prof_file %}

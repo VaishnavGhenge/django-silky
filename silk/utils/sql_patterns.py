@@ -148,7 +148,8 @@ def histogram(values, bins=24):
     for v in values:
         counts[min(bins - 1, int(v / top * bins))] += 1
     peak = max(counts) or 1
-    return {'bars': [max(4, round(c / peak * 100)) if c else 0 for c in counts], 'max': top}
+    return {'bars': [{'h': max(4, round(c / peak * 100)) if c else 0, 'n': c, 'lo': top * i / bins, 'hi': top * (i + 1) / bins}
+                     for i, c in enumerate(counts)], 'max': top}
 
 
 def pattern_detail(pattern_hash, repeat_min=REPEAT_MIN):
