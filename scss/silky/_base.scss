@@ -28,7 +28,7 @@ summary::before {
   border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
 }
 summary:hover::before { border-color: var(--text); }
-details[open] > summary::before { transform: rotate(45deg); }
+details[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
 kbd {
   font: 500 11px/1 var(--mono); padding: 3px 5px; border-radius: 4px;
   border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);

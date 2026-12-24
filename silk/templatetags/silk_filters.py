@@ -159,6 +159,18 @@ def dur(ms):
 
 
 @register.filter
+def sql_type(sql):
+    from silk.utils.sql_patterns import sql_type
+    return sql_type(sql)
+
+
+@register.filter
+def sql_table(sql):
+    from silk.utils.sql_patterns import sql_table
+    return sql_table(sql)
+
+
+@register.filter
 def tick(ms):
     """An axis label without padding zeros: '0', '2.5 ms', '10 s'."""
     return '%g s' % (ms / 1000) if ms >= 1000 else '%g ms' % ms if ms else '0'

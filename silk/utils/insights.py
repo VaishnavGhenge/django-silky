@@ -142,6 +142,7 @@ def _suggest_write_fix(verb, table, kind, count):
     if verb == 'INSERT':
         return {
             'kind': kind,
+            'short': 'Insert the rows together',
             'text': f'{count} rows are inserted one at a time. Build the objects in the loop and insert them together. '
                     'bulk_create() skips save() and its signals.',
             'code': f'{cls}.objects.bulk_create(objs)',
@@ -149,6 +150,7 @@ def _suggest_write_fix(verb, table, kind, count):
     if kind == 'dup':
         return {
             'kind': kind,
+            'short': 'Write it once, outside the loop',
             'text': f'The same {verb} with the same values ran {count} times. If one run is enough, move it out of the '
                     'loop. If each run adds to a counter, add the total once.',
             'code': f'# once, outside the loop\n{cls}.objects.filter(...).{verb.lower()}(...)',
@@ -156,12 +158,14 @@ def _suggest_write_fix(verb, table, kind, count):
     if verb == 'UPDATE':
         return {
             'kind': kind,
+            'short': 'Update the rows together',
             'text': f'{count} rows are updated one at a time. Write them in one query. Both options skip save() and its signals.',
             'code': f"# each row gets its own value\n{cls}.objects.bulk_update(objs, ['field'])\n"
                     f'# every row gets the same value\nrows = {cls}.objects.filter(pk__in=ids)\nrows.update(field=value)',
         }
     return {
         'kind': kind,
+        'short': 'Delete the rows together',
         'text': f'{count} rows are deleted one at a time. Delete them through one queryset. It still sends the delete '
                 "signals, but skips each object's delete() method.",
         'code': f'{cls}.objects.filter(pk__in=ids).delete()',
@@ -169,7 +173,7 @@ def _suggest_write_fix(verb, table, kind, count):
 
 
 def suggest_fix(queries):
-    """A likely fix for a repeated query, as {'kind', 'text', 'code'}.
+    """A likely fix for a repeated query, as {'kind', 'short', 'text', 'code'}.
 
     Read from the SQL, so it is a starting point rather than a guarantee.
     """
@@ -181,6 +185,7 @@ def suggest_fix(queries):
     if kind == 'dup':
         return {
             'kind': kind,
+            'short': 'Run it once and reuse the result',
             'text': f'The same query with the same parameters ran {count} times. Run it once and reuse the result, or cache it.',
             'code': '# fetch once, outside the loop\nresult = list(qs)\n'
                     '# or, for values reused across requests\nfrom django.core.cache import cache\n'
@@ -193,6 +198,7 @@ def suggest_fix(queries):
         cls = model.capitalize()
         return {
             'kind': kind,
+            'short': f'Load every {model} in one query',
             'text': f'Each row loads a {model} by its id, one query per row. If the rows reach it through a '
                     f'relation, join it in the original query; if you have the ids, load them all at once.',
             'code': f"queryset = queryset.select_related('{model}')  # rows reach {model} through a relation\n"
@@ -203,11 +209,13 @@ def suggest_fix(queries):
         model = _model_name(rev.group(1))
         return {
             'kind': kind,
+            'short': f'Load the {model} rows in one query',
             'text': f'Each {rev.group(2)} loads its {model} rows separately. Load them all in one extra query.',
             'code': f"queryset = queryset.prefetch_related('{model}_set')  # or the related_name you set",
         }
     return {
         'kind': kind,
+        'short': 'Fetch the rows up front',
         'text': f'The same query shape ran {count} times with different values, typically once per row in a loop. Fetch the related rows up front.',
         'code': 'queryset = queryset.select_related(...)  # forward FK / one-to-one\n'
                 'queryset = queryset.prefetch_related(...)  # reverse FK / many-to-many',
@@ -281,12 +289,14 @@ def request_insights(silk_request, queries, repeat_min=N1_MIN):
     result = detect_n_plus_one(queries, repeat_min)
     slowest = sorted(queries, key=lambda q: q.time_taken or 0, reverse=True)[:5]
     _load_tracebacks([g.representative for g in result.groups] + slowest)
+    total_ms = silk_request.time_taken or 0
     groups = []
     for g in result.groups:
         frame = app_frame(g.representative.traceback)
         groups.append({
             'count': g.count,
             'total_ms': g.total_time_taken,
+            'pct': min(100, g.total_time_taken / total_ms * 100) if total_ms else 0,
             'kind': repeat_kind(g.queries),
             'fix': suggest_fix(g.queries),
             'frame': frame,
@@ -294,7 +304,7 @@ def request_insights(silk_request, queries, repeat_min=N1_MIN):
             'query': g.representative,
         })
     db_ms = sum(q.time_taken or 0 for q in queries)
-    total_ms = silk_request.time_taken or 0
+    repeat_ms = sum(g['total_ms'] for g in groups)
     top_ms = (slowest[0].time_taken or 0) if slowest else 0
     worth_ms = total_ms * SLOW_QUERY_SHARE
     single = [q for q in slowest if q.pk not in result.flagged_query_ids and (q.time_taken or 0) >= worth_ms]
@@ -306,6 +316,8 @@ def request_insights(silk_request, queries, repeat_min=N1_MIN):
         'n1_count': sum(1 for g in groups if g['kind'] == 'n1'),
         'dup_count': sum(1 for g in groups if g['kind'] == 'dup'),
         'repeat_queries': sum(g['count'] for g in groups),
+        'repeat_ms': repeat_ms,
+        'repeat_share': min(100, repeat_ms / db_ms * 100) if db_ms else 0,   # of the SQL time
         'slowest': [{'query': q, 'pct': (q.time_taken or 0) / top_ms * 100 if top_ms else 0, 'frame': app_frame(q.traceback)} for q in slowest],
         'slow_single': [{'query': q, 'pct': min(100, (q.time_taken or 0) / total_ms * 100) if total_ms else 0} for q in single[:3]],
         'usual': usual_for(silk_request),
