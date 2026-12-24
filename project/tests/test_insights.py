@@ -130,6 +130,37 @@ class TestSuggestFix(TestCase):
         self.assertEqual(fix['kind'], 'dup')
         self.assertIn('cache', fix['code'])
 
+    def test_writes_are_batched_not_fetched(self):
+        # As recorded on SQLite and PostgreSQL, and on MySQL with backticks. INSERTs come from silk_seed only.
+        cases = {
+            'bulk_update(': 'UPDATE "shop_product" SET "stock" = {i} WHERE "shop_product"."id" = {i}',
+            'filter(pk__in=ids)\nrows.update(': 'UPDATE `shop_product` SET `stock` = 1 WHERE `shop_product`.`id` = {i}',
+            'filter(pk__in=ids).delete()': 'DELETE FROM "shop_product" WHERE "shop_product"."id" IN ({i})',
+            'bulk_create(': 'INSERT INTO "shop_product" ("name") VALUES ({i})',
+        }
+        for expected, sql in cases.items():
+            with self.subTest(sql):
+                fix = suggest_fix([q(sql.format(i=i)) for i in range(5)])
+                self.assertEqual(fix['kind'], 'n1')
+                self.assertIn(f'Product.objects.{expected}', fix['code'])
+                self.assertNotRegex(fix['text'] + fix['code'], 'select_related|prefetch_related|[Ff]etch')
+
+    def test_delete_by_id_is_not_read_as_a_foreign_key_lookup(self):
+        fix = suggest_fix([q(f'DELETE FROM "shop_product" WHERE "shop_product"."id" = {i}') for i in range(5)])
+        self.assertIn('.delete()', fix['code'])
+
+    def test_repeated_identical_write_does_not_suggest_a_cache(self):
+        for sql in ('UPDATE "shop_product" SET "stock" = ("shop_product"."stock" - 1)', 'DELETE FROM "shop_cart"'):
+            with self.subTest(sql):
+                fix = suggest_fix([q(sql)] * 4)
+                self.assertEqual(fix['kind'], 'dup')
+                self.assertIn('4 times', fix['text'])
+                self.assertNotRegex(fix['text'] + fix['code'], 'cache|fetch|select_related')
+
+    def test_select_for_update_is_still_a_read(self):
+        group = [q(f'SELECT "shop_product"."id" FROM "shop_product" WHERE "shop_product"."id" = {i} FOR UPDATE') for i in range(5)]
+        self.assertIn("select_related('product')", suggest_fix(group)['code'])
+
 
 class TestUsualFor(TestCase):
     def test_none_below_minimum_sample(self):

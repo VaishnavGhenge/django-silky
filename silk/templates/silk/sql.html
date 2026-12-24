@@ -30,7 +30,7 @@
     </div>
 
     {% if n_plus_one and n_plus_one.has_n_plus_one %}
-    <div class="alert alert--warn"><span><b>{{ n_plus_one.groups|length }} repeated pattern{{ n_plus_one.groups|length|pluralize }}</b> account for {{ n_plus_one.flagged_query_ids|length }} queries. Batch them with <code>select_related()</code> or <code>prefetch_related()</code>; the Overview tab suggests the fix.</span></div>
+    <div class="alert alert--warn"><span><b>{{ n_plus_one.groups|length }} repeated pattern{{ n_plus_one.groups|length|pluralize }}</b> account for {{ n_plus_one.flagged_query_ids|length }} queries. The Overview tab suggests a fix for the most repeated one.</span></div>
     <div class="groups rd-groups">
         {% for group in n_plus_one.groups %}
         <a class="group" href="{% url 'silk:sql' %}?p={{ group.representative.pattern_hash }}" title="See this pattern across requests">
