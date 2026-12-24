@@ -46,7 +46,6 @@ class TestResponseBodies(TestCase):
         self.assertIn('{\n    &quot;herd&quot;: {\n        &quot;cows&quot;: 120\n    }\n}', html)
         self.assertEqual(html.count('<h2>Request body</h2>'), 1)
         self.assertNotIn('Raw request body', html)
-        self.assertIn('Django test client', html)
         self.assertEqual(html.count('>Raw</a>'), 1)
 
     def test_a_body_that_is_not_json_is_left_alone(self):

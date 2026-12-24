@@ -3,17 +3,11 @@
 <div id="req-dynamic" data-search="{{ filters.search.value|default:'' }}">
     {% url 'silk:requests' as list_url %}
 
-    <div class="stats stats--5">
-        <div class="stat"><div class="stat__label">Requests</div><div class="stat__value">{{ stats.count|num }}</div>
-            {% if stats.spark %}<svg class="stat__spark" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"><path class="stat__spark-area" d="{{ stats.spark }} L120 28 L0 28 Z"/><path d="{{ stats.spark }}"/></svg>{% endif %}</div>
-        <div class="stat"><div class="stat__label">p95 time</div>
-            <div class="stat__value">{% if stats.p95 is not None %}{{ stats.p95|dur_num }}<small>{{ stats.p95|dur_unit }}</small>{% else %}·{% endif %}</div>
-            <div class="stat__sub">p50 {{ stats.p50|dur }}</div></div>
-        <div class="stat"><div class="stat__label">5xx rate</div>
-            <div class="stat__value{% if stats.error_rate >= 5 %} is-bad{% endif %}">{{ stats.error_rate|default:0|floatformat:"1" }}<small>%</small></div>
-            <div class="stat__sub">{{ stats.errors|default:0 }} server errors</div></div>
-        <div class="stat"><div class="stat__label">N+1 suspects</div><div class="stat__value">{{ stats.n1|default:0|num }}</div><div class="stat__sub">same query run {{ thresholds.n1_min }}+ times</div></div>
-        <div class="stat"><div class="stat__label">Avg queries</div><div class="stat__value">{{ stats.avg_queries|default:0|floatformat:"1" }}</div><div class="stat__sub">per request</div></div>
+    <div class="req-head">
+        <div>
+            <h1>Requests</h1>
+            <p class="sub"><b>{{ stats.count|num }}</b> request{{ stats.count|pluralize }}{% if stats.p95 is not None %}, 95% done within <b>{{ stats.p95|dur }}</b>{% endif %}, <b>{{ stats.avg_queries|default:0|floatformat:"1" }}</b> queries on average, <b{% if stats.error_rate >= 5 %} class="is-bad"{% endif %}>{{ stats.errors|default:0|num }}</b> server error{{ stats.errors|default:0|pluralize }}, <span title="Same query run {{ thresholds.n1_min }}+ times in one request"><b>{{ stats.n1|default:0|num }}</b> with N+1</span>.</p>
+        </div>
     </div>
 
     <div class="filters" role="toolbar" aria-label="Filters">

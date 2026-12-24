@@ -14,6 +14,7 @@ SQL_SORTS = {
     'max': lambda p: -p['max'],
     'p95': lambda p: -p['p95'],
 }
+TABLES_SHOWN = 5
 SQL_TYPES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE']
 
 
@@ -75,8 +76,8 @@ class SQLPatternsView(View):
                 'slowest': max(all_patterns, key=lambda p: p['p95']) if all_patterns else None,
                 'selects': sum(1 for p in all_patterns if p['type'] == 'SELECT'),
             },
-            'tables': table_rows[:8],
-            'more_tables': max(0, len(table_rows) - 8),
+            'tables': table_rows[:TABLES_SHOWN],
+            'more_tables': max(0, len(table_rows) - TABLES_SHOWN),
             'types': [{'name': t, 'count': sum(1 for p in all_patterns if p['type'] == t)} for t in SQL_TYPES],
             'f': {'q': q, 'type': typ, 'table': table, 'repeating': repeating, 'slow': slow, 'sort': sort},
             'slow_pattern_ms': sql_patterns.SLOW_PATTERN_MS,

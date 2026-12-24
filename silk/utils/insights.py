@@ -18,6 +18,7 @@ _FRAME = re.compile(r'File "(?P<file>[^"]+)", line (?P<line>\d+), in (?P<func>\S
 _SILK_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # A request this far above the endpoint's median is flagged as unusual.
+SLOW_QUERY_SHARE = 0.05   # a single query is worth listing from this share of the request
 SLOWER_FACTOR = 3
 SLOWER_MIN_MS = 200
 MIN_REQUESTS_FOR_USUAL = 5
@@ -295,14 +296,18 @@ def request_insights(silk_request, queries, repeat_min=N1_MIN):
     db_ms = sum(q.time_taken or 0 for q in queries)
     total_ms = silk_request.time_taken or 0
     top_ms = (slowest[0].time_taken or 0) if slowest else 0
+    worth_ms = total_ms * SLOW_QUERY_SHARE
+    single = [q for q in slowest if q.pk not in result.flagged_query_ids and (q.time_taken or 0) >= worth_ms]
     return {
         'db_ms': db_ms,
+        'other_ms': max(0, total_ms - db_ms),
         'sql_pct': min(100, db_ms / total_ms * 100) if total_ms else 0,
         'repeated': groups,
         'n1_count': sum(1 for g in groups if g['kind'] == 'n1'),
         'dup_count': sum(1 for g in groups if g['kind'] == 'dup'),
         'repeat_queries': sum(g['count'] for g in groups),
         'slowest': [{'query': q, 'pct': (q.time_taken or 0) / top_ms * 100 if top_ms else 0, 'frame': app_frame(q.traceback)} for q in slowest],
+        'slow_single': [{'query': q, 'pct': min(100, (q.time_taken or 0) / total_ms * 100) if total_ms else 0} for q in single[:3]],
         'usual': usual_for(silk_request),
         'test_code': query_count_test(silk_request, groups),
     }

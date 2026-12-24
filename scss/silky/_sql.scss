@@ -67,7 +67,7 @@ button.th-sort { background: none; border: 0; padding: 0; cursor: pointer; font:
 .frame:hover { text-decoration: none; border-color: var(--border-strong); }
 .frame__loc { display: flex; align-items: center; gap: 6px; font: 500 12px var(--mono); color: var(--link); }
 .frame__loc em { font-style: normal; color: var(--muted); }
-.frame__code { display: block; font: 12px/1.5 var(--mono); color: var(--text); margin: 3px 0 0 20px; white-space: pre-wrap; }
+.frame__code { display: block; font: 12px/1.5 var(--mono); color: var(--text); margin: 3px 0 0 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .occ, .groups { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .occ__row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 50px 70px; gap: 10px; align-items: center; padding: 7px 10px; border-bottom: 1px solid var(--border); color: var(--text) !important; font-size: 12px; }
@@ -103,9 +103,9 @@ a.group:hover { background: var(--row-hover); text-decoration: none; }
 .pat { max-width: 100%; min-width: 0; }
 .pat code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pat .flag, .pat .sqltype, .hot__loc .flag { flex: none; }
-// Directory truncates first so the file name and line number stay visible.
+// Directory truncates first, from its start, so the closest folder, file name and line stay visible.
 .loc { display: inline-flex; min-width: 0; max-width: 100%; }
-.loc__dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
+.loc__dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; direction: rtl; text-align: left; }
 .loc b { flex: none; font-weight: 600; }
 
 td.is-warn { color: var(--warn); }

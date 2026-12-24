@@ -170,15 +170,19 @@ class ProfilingView(View):
         q = request.GET.get('q', '').strip()
         if q:
             qs = qs.filter(Q(name__icontains=q) | Q(func_name__icontains=q))
-        tab = 'cprofile' if request.GET.get('tab') == 'cprofile' and not silk_request else 'blocks'
         sort = request.GET.get('sort', 'total')
         if sort not in profiling_data.BLOCK_SORTS:
             sort = 'total'
         requests_qs = Request.objects.all()
+        blocks = profiling_data.blocks(qs, sort)
+        cprofile_count = 0 if silk_request else requests_qs.exclude(pyprofile='').count()
+        tab = request.GET.get('tab')
+        if silk_request or tab not in ('blocks', 'cprofile'):
+            tab = 'blocks' if blocks or q or not cprofile_count else 'cprofile'
         ctx = {
             'q': q, 'tab': tab, 'sort': sort,
-            'blocks': profiling_data.blocks(qs, sort),
-            'cprofile_count': 0 if silk_request else requests_qs.exclude(pyprofile='').count(),
+            'blocks': blocks,
+            'cprofile_count': cprofile_count,
             'profile_count': qs.count(),
             'detail': None, 'cprofile': None,
         }

@@ -17,15 +17,18 @@
             {% if silk_request.response.content_type %}<span>{{ silk_request.response.content_type }}</span>{% endif %}
         </div>
         <div class="rd-actions">
-            {% if curl %}
-            <button class="btn" type="button" data-copy-from="#copy-curl" data-copy-label="curl command copied" title="Copy as curl">
-                <svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-copy"></use></svg>curl
-            </button>
-            <textarea id="copy-curl" hidden>{{ curl }}</textarea>
-            {% endif %}
-            <button class="btn" type="button" data-copy-from="#copy-test" data-copy-label="Query-count test copied" title="Copy a Django test that fails if this request's query count goes up">
-                <svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-copy"></use></svg>Query-count test
-            </button>
+            <div class="menu">
+                <button class="btn" type="button" data-menu-toggle aria-haspopup="menu" aria-expanded="false">
+                    <svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-copy"></use></svg>Copy as<svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+                </button>
+                <div class="menu__list menu__list--copy" role="menu" hidden>
+                    {% if curl %}<button type="button" role="menuitem" data-copy-from="#copy-curl" data-copy-label="curl command copied">curl command</button>{% endif %}
+                    {% if client %}<button type="button" role="menuitem" data-copy-from="#copy-client" data-copy-label="Test client code copied">Django test client call</button>{% endif %}
+                    <button type="button" role="menuitem" data-copy-from="#copy-test" data-copy-label="Query-count test copied" title="A Django test that fails if this request's query count goes up">Query-count test</button>
+                </div>
+            </div>
+            {% if curl %}<textarea id="copy-curl" hidden>{{ curl.strip }}</textarea>{% endif %}
+            {% if client %}<textarea id="copy-client" hidden>{{ client.strip }}</textarea>{% endif %}
             <textarea id="copy-test" hidden>{{ ins.test_code }}</textarea>
             {% if previous_id %}
             <a class="btn" data-palette="Compare with the previous request" href="{% url 'silk:compare_requests' a_id=previous_id b_id=silk_request.pk %}" title="Compare with the previous request to this endpoint">

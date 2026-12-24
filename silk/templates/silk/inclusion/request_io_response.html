@@ -1,6 +1,8 @@
-{# Response headers and body. #}
+{# What came back: body first, headers folded unless they are all there is. #}
 {% url 'silk:raw' silk_request.pk as raw_url %}
-    {% if silk_request.response.headers %}{% include 'silk/inclusion/headers_table.html' with title='Response headers' headers=silk_request.response.headers %}{% endif %}
-    {% if silk_request.response.raw_body or silk_request.response.body %}{% include 'silk/inclusion/body_block.html' with title='Response body' id='b-res' body=silk_request.response.body|default:silk_request.response.raw_body_text original_url=raw_url|add:'?typ=response&subtyp=raw' %}{% endif %}
-
-{% if not silk_request.response.headers and not silk_request.response.raw_body and not silk_request.response.body %}<div class="empty"><p class="muted">No response headers or body were recorded.</p></div>{% endif %}
+{% with response=silk_request.response %}
+    {% if response.raw_body or response.body %}{% include 'silk/inclusion/body_block.html' with title='Response body' id='b-res' body=response.body|default:response.raw_body_text original_url=raw_url|add:'?typ=response&subtyp=raw' %}
+    {% if response.headers %}{% include 'silk/inclusion/headers_table.html' with title='Response headers' headers=response.headers %}{% endif %}
+    {% elif response.headers %}{% include 'silk/inclusion/headers_table.html' with title='Response headers' headers=response.headers open=in_tab %}
+    {% else %}<div class="empty"><p class="muted">No response headers or body were recorded.</p></div>{% endif %}
+{% endwith %}

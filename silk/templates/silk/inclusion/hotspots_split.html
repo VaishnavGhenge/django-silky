@@ -9,9 +9,9 @@
             <table class="reqs">
                 <thead><tr>
                     <th>Code</th>
-                    <th class="num c-80">Queries</th>
-                    <th class="num c-80">Requests</th>
-                    <th class="num c-90">Per request</th>
+                    <th class="num c-80 col-opt">Queries</th>
+                    <th class="num c-80 col-opt">Requests</th>
+                    <th class="num c-90 col-opt">Per request</th>
                     <th class="num c-140">DB time</th>
                 </tr></thead>
                 <tbody>
@@ -19,14 +19,14 @@
                 <tr class="{% if r.code_location == open_loc %}is-open{% endif %}">
                     <td class="c-path-cell">
                         <a class="row-link hot__loc" href="{{ hot_url }}?{{ r.link }}" hx-get="{{ hot_url }}?{{ r.link }}" hx-target="#split" hx-swap="outerHTML" hx-push-url="true" title="{{ r.func }}()">
-                            <span class="loc"><span class="loc__dir">{{ r.file|app_path|path_dir }}</span><b>{{ r.file|path_name }}:{{ r.line }}</b></span>
+                            <span class="loc"><span class="loc__dir"><bdi>{{ r.file|app_path|path_dir }}</bdi></span><b>{{ r.file|path_name }}:{{ r.line }}</b></span>
                             {% if r.repeats %}<span class="flag" title="Ran 3+ queries in one request ({{ r.repeats }} request{{ r.repeats|pluralize }}): it sits in a loop">In a loop</span>{% endif %}
                         </a>
                         {% if r.code %}<code class="hot__code">{{ r.code }}</code>{% endif %}
                     </td>
-                    <td class="num mono">{{ r.calls|num }}</td>
-                    <td class="num mono">{{ r.requests|num }}</td>
-                    <td class="num mono">{{ r.per_request|floatformat:"1" }}</td>
+                    <td class="num mono col-opt">{{ r.calls|num }}</td>
+                    <td class="num mono col-opt">{{ r.requests|num }}</td>
+                    <td class="num mono col-opt">{{ r.per_request|floatformat:"1" }}</td>
                     <td class="num"><div class="timecell t-good"><b>{{ r.total|dur }} <span class="muted">{{ r.share|floatformat:"0" }}%</span></b><span class="timebar"><i style="width:{{ r.bar }}%"></i></span></div></td>
                 </tr>
                 {% endfor %}

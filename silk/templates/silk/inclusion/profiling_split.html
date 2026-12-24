@@ -1,7 +1,7 @@
 {% load l10n %}{% localize off %}{% load silk_filters %}
 <div id="split" class="splitview{% if detail or cprofile %} has-detail{% endif %}">
     <section class="splitview__main">
-        <input type="hidden" name="tab" value="{% if tab == 'cprofile' %}cprofile{% endif %}">
+        <input type="hidden" name="tab" value="{{ tab }}">
         <input type="hidden" name="sort" value="{% if sort != 'total' %}{{ sort }}{% endif %}">
 
         <div class="filters">
@@ -11,7 +11,7 @@
             </label>
             {% if not silk_request %}
             <div class="seg" role="group" aria-label="View">
-                <button type="button" data-set-field="tab" data-value="" aria-pressed="{% if tab == 'blocks' %}true{% else %}false{% endif %}">Code blocks <span class="count">{{ blocks|length }}</span></button>
+                <button type="button" data-set-field="tab" data-value="blocks" aria-pressed="{% if tab == 'blocks' %}true{% else %}false{% endif %}">Code blocks <span class="count">{{ blocks|length }}</span></button>
                 <button type="button" data-set-field="tab" data-value="cprofile" aria-pressed="{% if tab == 'cprofile' %}true{% else %}false{% endif %}">cProfile <span class="count">{{ cprofile_count|num }}</span></button>
             </div>
             {% endif %}
