@@ -39,6 +39,21 @@ Middleware
 
 The order of middleware is sensitive. If any middleware placed before ``silk.middleware.SilkyMiddleware`` returns a response without invoking its ``get_response``, the ``SilkyMiddleware`` won’t run. To avoid this, ensure that middleware preceding ``SilkyMiddleware`` does not bypass or return a response without calling its ``get_response``. For further details, check out the `Django documentation <https://docs.djangoproject.com/en/dev/topics/http/middleware/#middleware-order-and-layering>`.
 
+How do the request timings fit together?
+----------------------------------------
+
+A request's time is the elapsed time between the start and end timestamps
+Silk records for it. **SQL** is the sum of the durations of the queries
+recorded for that request, **Repeated SQL** is the part of it spent on
+queries that ran more than once, and **Python and other** is the rest.
+
+For example, a request that takes 1,500 ms and runs two queries lasting
+80 ms and 120 ms shows 200 ms of SQL and 1,300 ms of Python and other.
+
+A ``cProfile`` recording measures function calls, and a call includes the
+time it waits for the database. Do not add SQL time to a profiler total: it
+is already in there.
+
 Garbage Collection
 ------------------
 
