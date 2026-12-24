@@ -64,8 +64,8 @@ It records the same data as django-silk (requests and responses, SQL queries, co
 ## Migrating from django-silk
 
 `django-silky` is a drop-in replacement: same app label (`silk`), upstream's
-migrations unchanged, and your recorded data is kept. It adds one migration
-of its own (0010, two columns and two indexes on `silk_sqlquery`), so run
+migrations unchanged, and your recorded data is kept. It adds three migrations
+of its own (0010 to 0012: three columns and two indexes on `silk_sqlquery`), so run
 `migrate` once after switching.
 
 ```bash

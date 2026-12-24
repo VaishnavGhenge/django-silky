@@ -5,9 +5,14 @@
      https://github.com/VaishnavGhenge/django-silky
      ────────────────────────────────────────────────────────────────────────── -->
 
-## Unreleased
+## [1.8.0](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.8.0) (2026-12-25)
 
-Silk now stores each query as its SQL template with the parameters in a separate column, and masks parameters bound to sensitive columns. Run `migrate silk`: `0011_backfill_sqlquery_pattern_location` (see Bug Fixes) and `0012_sqlquery_params` (one nullable column, no backfill).
+Pages show less at once: charts instead of tables, one line per query, and one list of what to look at first. Silk now stores each query as its SQL template with the parameters in a separate column, and masks parameters bound to sensitive columns. Run `migrate silk`: `0011_backfill_sqlquery_pattern_location` (see Bug Fixes) and `0012_sqlquery_params` (one nullable column, no backfill).
+
+### Security
+
+- **A query string could make Silk read any file on the server** ([#30](https://github.com/VaishnavGhenge/django-silky/pull/30)). The profile detail page read the source file named in `file_path`. It no longer takes a path from the URL. Filter names from a form or the session can only name filters now; before, they could name any callable in `silk.request_filters`. It needed access to Silk's pages: staff by default, anyone when `SILKY_AUTHENTICATION` is off.
+- **Secrets in headers and query strings are masked by substring** ([#33](https://github.com/VaishnavGhenge/django-silky/pull/33)). Only exact names matched, so `X-Api-Key` and `X-Auth-Token` were stored in clear, and query parameters were never masked. `Authorization` is always masked, and `Cookie` while `SILKY_HIDE_COOKIES` is on. Only new recordings are masked.
 
 ### Features
 
@@ -20,12 +25,20 @@ Silk now stores each query as its SQL template with the parameters in a separate
 - **SQL and Hotspots show one line per row.** The SQL page prints what tells a query apart (`COUNT(*) WHERE is_active AND category_id = ?`) instead of its column list, and Hotspots puts the code next to a short path. The full SQL and path are in the panel. Time per table moved from a chart above the list into the "All tables" filter menu.
 - **"Open in editor" no longer assumes VS Code.** When Django runs on the same computer as the browser, Silk looks for installed editors and uses the first one it finds; the button shows its name and icon, and its arrow switches to another. When none is found, the first click asks. The choice is remembered. If the editor does not open, the picker comes back with "Copy path". Zed and Windsurf are new in the list.
 - **Every chart has a tooltip.** Points, bars and cells show their exact values on hover, tap or keyboard focus, and text cut off with an ellipsis shows in full.
+- **`SILKY_EXPLAIN_QUERIES`** (default `True`). Set it to `False` to never run `EXPLAIN` ([#32](https://github.com/VaishnavGhenge/django-silky/pull/32)).
 - **`SILKY_STORE_SQL_PARAMS`** (default `True`). Set it to `False` to store templates only; the UI then shows `%s` placeholders.
 
 ### Bug Fixes
 
 - **Upgrading from 0009 no longer locks `silk_sqlquery` for the whole backfill** ([#36](https://github.com/VaishnavGhenge/django-silky/pull/36)). Migration 0010 ran the Python backfill inside its schema transaction, so Silk's inserts from host requests waited for every row. 0010 now only adds the columns and indexes, and the new 0011 backfills in batches that each commit on their own. 0011 skips rows that already have a pattern hash, so it is safe to rerun and nearly instant on databases that already applied 0010.
-- **N+1 counts are no longer up to 30 s stale on small databases.** Only aggregates that take 50 ms or more to compute are cached now, so a development database shows a request as soon as it is recorded. Large tables keep the 30 s cache.
+- **Silk no longer breaks or replaces a host request's own error** ([#32](https://github.com/VaishnavGhenge/django-silky/pull/32)). `EXPLAIN` runs only after a successful `SELECT`, in a savepoint inside a transaction, and never raises. On PostgreSQL a failed query's `IntegrityError` could be replaced by an error from Silk, and `SILKY_ANALYZE_QUERIES` ran `UPDATE` and `DELETE` a second time. Errors in Silk's middleware, `SILKY_INTERCEPT_FUNC` and response recording are logged instead of returned as a 500.
+- **Dynamic profiling is applied once per process** ([#32](https://github.com/VaishnavGhenge/django-silky/pull/32)). Decorators from `SILKY_DYNAMIC_PROFILING` stacked up with every request.
+- **`silk_profile` does nothing outside a recorded request** ([#32](https://github.com/VaishnavGhenge/django-silky/pull/32)). In Celery workers it raised or piled up profiles in memory.
+- **Garbage collection runs once per request, keeps the request being recorded, and deletes `.prof` files with their requests** ([#32](https://github.com/VaishnavGhenge/django-silky/pull/32)).
+- **Bad input no longer takes a page down** ([#30](https://github.com/VaishnavGhenge/django-silky/pull/30)). Compare failed once a 404 was recorded, and a malformed sort or page size saved in the session broke the Requests page until the session was cleared.
+- **Compare no longer overstates DB time on busy ranges** ([#30](https://github.com/VaishnavGhenge/django-silky/pull/30)). It divided by a capped request count, so ranges looked up to 5 times slower than they were.
+- **Dates follow the local timezone** ([#30](https://github.com/VaishnavGhenge/django-silky/pull/30)). They could show the wrong day near midnight.
+- **Two-character response headers are stored correctly** ([#33](https://github.com/VaishnavGhenge/django-silky/pull/33)). `Content-Length: 42` was stored as `{"4": "2"}`.
 - **Repeated writes get advice that fits.** A repeated `UPDATE` or `DELETE` was told to use `select_related()`, or to cache the result when the values were identical. The likely fix is now `bulk_update()`, `.update()` or `.delete()` on one queryset, with a note on the signals and methods they skip.
 - **Lookups by string value group into one pattern.** String parameters were inserted without quotes, so the pattern fingerprint kept them, and every session key got its own pattern. Patterns are now hashed from the template.
 - **Duplicate or N+1 is decided on SQL and parameters.** Identical templates with different parameters count as an N+1, the same template with the same parameters as a duplicate.
@@ -38,10 +51,14 @@ Silk now stores each query as its SQL template with the parameters in a separate
 - **The request panel uses the full width on a phone.** It took half, with the close button cut off.
 - **cProfile file paths keep their leading slash in place.** `/srv/shop/views.py:14` was shown as `srv/shop/views.py:14/`.
 - **Charts and links work in every locale.** With a decimal-comma language such as Dutch, German or French, or with `USE_THOUSAND_SEPARATOR`, Silk wrote `left:50,5%` and `?b=1,234` into its pages: chart dots collapsed into a corner, bars were empty, and links to a code block or editor line above 999 were wrong.
+- **The curl snippet for a JSON list body is valid JSON.** It printed the Python list, with `True` and single quotes. From upstream [#928](https://github.com/django-commons/django-silk/pull/928).
 - **An invalid regex in `SILKY_SENSITIVE_KEYS` no longer raises in the query path.** A key such as `tok(en` that does not compile as a regex is matched literally.
 
 ### Performance
 
+- **N+1 counts are computed in the database** ([#31](https://github.com/VaishnavGhenge/django-silky/pull/31)). Pages read the SQL text of every query into Python, and used two definitions of N+1 that could disagree. On 5,000 requests the N+1 quick view takes 91 ms instead of 262 ms. The request panel no longer loads every traceback: 2 to 7 MB instead of 27 MB for 5,000 queries.
+- **Slow aggregates are cached for 30 s** ([#31](https://github.com/VaishnavGhenge/django-silky/pull/31), [#37](https://github.com/VaishnavGhenge/django-silky/pull/37)). Only those that take 50 ms or more, so small databases always show the latest request.
+- **Recording runs fewer statements** ([#32](https://github.com/VaishnavGhenge/django-silky/pull/32)). A request with 20 queries takes 51 statements instead of 91, or 31 with `SILKY_EXPLAIN_QUERIES = False`.
 - **The Requests page runs the N+1 subquery 6 times instead of 12 with the N+1 filter on.** Count, error count and averages come from one aggregate, the paginator reuses that count, and the N+1 count and row badges are not recomputed when every row is already an N+1 request.
 
 ### Upgrade notes
@@ -51,6 +68,10 @@ Silk now stores each query as its SQL template with the parameters in a separate
 
 ### Development
 
+- The default branch is now `main`. For an existing clone: `git branch -m master main`, `git fetch origin`, `git branch -u origin/main main`.
+- Synced with upstream [django-commons/django-silk](https://github.com/django-commons/django-silk) through commit `a501655`. Its other fixes since 5.6.0 (the `SILKY_EXPLAIN_QUERIES` setting, no `EXPLAIN` after a failed query, one profile per decorated call, header values of two characters) were already in this fork, and their tests are now included.
+- `pillow` is no longer a test dependency.
+- CI also tests PostgreSQL 18, MySQL 8.4 and Python 3.10 to 3.15, and the source package is 0.8 MB instead of 8.7 MB ([#34](https://github.com/VaishnavGhenge/django-silky/pull/34)).
 - CONTRIBUTING.md, the code of conduct and package.json describe this fork instead of Jazzband ([#35](https://github.com/VaishnavGhenge/django-silky/pull/35)).
 
 ---
