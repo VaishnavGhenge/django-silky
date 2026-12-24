@@ -73,12 +73,12 @@ class TestFocusedPages(TestCase):
             self.assertIn(f'data-copy-from="#copy-{name}"', html)
             self.assertIn(f'<textarea id="copy-{name}" hidden>', html)
 
-    def test_summary_leads_with_what_to_fix_and_folds_the_distribution_charts(self):
+    def test_summary_leads_with_what_to_fix_and_shows_every_chart(self):
         self.record(repeated=4)
         html = self.page('summary')
         self.assertLess(html.index('Fix these first'), html.index('Latency over time'))
         self.assertLess(html.index('<th>Endpoint</th>'), html.index('Where the time goes'))
-        self.assertEqual(html.count('data-chart-closed'), 2)
+        self.assertNotIn('is-collapsed', html)
 
     def test_profiling_opens_on_the_tab_that_has_data(self):
         self.record(pyprofile='1 function calls in 0.001 seconds')

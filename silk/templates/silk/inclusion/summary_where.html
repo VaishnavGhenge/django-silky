@@ -15,8 +15,8 @@
         <span class="muted small">{{ scoped_count|num }} requests</span>
     </div>
     <div class="cols cols--even">
-        <div class="card chartcard is-collapsed" data-chart="sum-scatter" data-chart-closed>
-            <div class="chartcard__head"><div class="card__title">Queries vs response time</div><button type="button" class="chartcard__toggle" data-chart-toggle>Show</button></div>
+        <div class="card chartcard" data-chart="sum-scatter">
+            <div class="chartcard__head"><div class="card__title">Queries vs response time</div><button type="button" class="chartcard__toggle" data-chart-toggle>Hide</button></div>
             <div class="chartcard__body">
             {% if scatter %}
             <p class="chart__verdict"><b>{{ scatter.verdict.0 }}</b> (ρ {{ scatter.rho|floatformat:"2" }}). {{ scatter.verdict.1 }}</p>
@@ -33,8 +33,8 @@
             {% else %}<p class="muted">Not enough requests to plot.</p>{% endif %}
             </div>
         </div>
-        <div class="card chartcard is-collapsed" data-chart="sum-heatmap" data-chart-closed>
-            <div class="chartcard__head"><div class="card__title">Latency distribution</div><button type="button" class="chartcard__toggle" data-chart-toggle>Show</button></div>
+        <div class="card chartcard" data-chart="sum-heatmap">
+            <div class="chartcard__head"><div class="card__title">Latency distribution</div><button type="button" class="chartcard__toggle" data-chart-toggle>Hide</button></div>
             <div class="chartcard__body">
             {% if heatmap %}
             <div class="plot">

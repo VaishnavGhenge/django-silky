@@ -132,7 +132,6 @@
       return;
     }
     // Chart cards: <div class="chartcard" data-chart="id"> … <button data-chart-toggle>. Remembered per chart.
-    // data-chart-closed starts it folded.
     var chartBtn = e.target.closest('[data-chart-toggle]');
     if (chartBtn) {
       // A toggle outside its chart names it with data-chart-for.
@@ -288,7 +287,7 @@
   silky.applyChartPrefs = function (scope) {
     var hidden = JSON.parse(read('silky-hidden-charts', '{}')), all = read('silky-charts', 'shown') === 'hidden';
     (scope || document).querySelectorAll('[data-chart]').forEach(function (card) {
-      var hide = card.dataset.chart in hidden ? hidden[card.dataset.chart] : all || 'chartClosed' in card.dataset;
+      var hide = card.dataset.chart in hidden ? hidden[card.dataset.chart] : all;
       card.classList.toggle('is-collapsed', hide);
       var btn = card.querySelector('[data-chart-toggle]');
       if (btn) btn.textContent = hide ? 'Show' : 'Hide';
