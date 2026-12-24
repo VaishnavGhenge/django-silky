@@ -73,6 +73,7 @@
       if (st.folded.has(i)) i = st.close[i] === undefined ? st.lines.length : st.close[i] + 1;
       else i++;
     }
+    st.atEnd = i >= st.lines.length;
     var code = box.querySelector('code');
     code.replaceChildren(out);
     var foot = box.querySelector('.body__foot'), rest = i < st.lines.length || !st.complete;
@@ -132,7 +133,7 @@
       render(box);
     } else if (t.dataset.bodyMore !== undefined) {
       var want = st.shown + MORE;
-      (want > st.lines.length ? load(box) : Promise.resolve()).then(function () { st.shown = want; render(box); }, failed);
+      (st.atEnd || want > st.lines.length ? load(box) : Promise.resolve()).then(function () { st.shown = want; render(box); }, failed);
     } else if (t.dataset.bodyLess !== undefined) {
       st.shown = FIRST;
       render(box);
