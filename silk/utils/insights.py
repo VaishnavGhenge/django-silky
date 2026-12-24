@@ -254,6 +254,7 @@ def request_insights(silk_request, queries, repeat_min=N1_MIN):
             'fix': suggest_fix(g.queries),
             'frame': frame,
             'sql': g.representative.display_query,
+            'query': g.representative,
         })
     db_ms = sum(q.time_taken or 0 for q in queries)
     total_ms = silk_request.time_taken or 0

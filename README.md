@@ -28,6 +28,7 @@ It records the same data as django-silk (requests and responses, SQL queries, co
 | Profiling | List of profiles | Grouped into code blocks; cProfile as a sortable function list; call graph loads on demand |
 | Comparison | None | **Compare** two requests, or two time ranges such as before and after a deploy |
 | Settings | Clear data | Theme and accent, editor links with path mapping, slow and N+1 thresholds, recording config with risk notes |
+| Command line | Clear and garbage-collect commands | `manage.py silk` prints requests, SQL, hotspots and comparisons as JSON for coding agents |
 | Keyboard | None | Command palette (Ctrl/Cmd+K), `/` to search, `j`/`k` through requests, `g` + letter between pages |
 | Assets | jQuery, Font Awesome from a CDN | No jQuery or CDN; htmx and an inline icon sprite; fonts ship with the package |
 
@@ -203,6 +204,30 @@ SILKY_DYNAMIC_PROFILING = [{
     'function': 'MyClass.bar',
 }]
 ```
+
+### Command Line and Coding Agents
+
+`python manage.py silk <command>` prints the recorded data as JSON, so Claude Code, Codex or a script can read it without the UI. Each list prints ids that the detail commands take, and the agent decides which to call.
+
+| Command | Prints |
+|---|---|
+| `overview` | Totals, and endpoints by the time they cost |
+| `requests` | Recorded requests; filter with `--endpoint`, `--path`, `--status`, `--min-ms`, `--n1`, `--since 2h` |
+| `request ID` | Repeated queries with a likely fix and the calling line, slowest queries, the endpoint's usual time |
+| `patterns`, `pattern HASH` | Queries grouped by shape |
+| `hotspots`, `hotspot FILE:LINE` | Lines of your code by the database time they cause |
+| `query ID` | One query with its app stack |
+| `compare BEFORE_ID AFTER_ID` | What changed between two requests |
+| `profile ID` | `silk_profile` blocks and cProfile functions |
+
+To point an agent at it, add this to your `CLAUDE.md` or `AGENTS.md`:
+
+```markdown
+To investigate a slow endpoint or an N+1, read Silk's recordings: `python manage.py silk --help`.
+After a fix, send the request again and check it with `python manage.py silk compare BEFORE_ID AFTER_ID`.
+```
+
+SQL is printed without its values, because the output usually goes to an AI provider. `--show-values` fills them in and adds the `EXPLAIN` plan. Queries recorded before the upgrade that stores parameters separately show only their type and table. Request paths and the source lines in stack traces are always printed, and so are values your own code writes into raw SQL. Headers, bodies and query strings never are.
 
 ### Code Generation
 
