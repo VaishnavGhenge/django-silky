@@ -12,6 +12,7 @@ Silk now stores each query as its SQL template with the parameters in a separate
 ### Features
 
 - **Masked SQL parameters.** A session lookup was stored as `... WHERE "django_session"."session_key" = 4f2c...`, with the key in clear and unquoted. Silk now stores the template and a JSON list of parameters, and replaces a value with `********************` when the column it binds to matches `SILKY_SENSITIVE_KEYS`: comparisons (including PostgreSQL's regex operators), `IN` lists and tuples in `WHERE`, and any expression after `SET col =` in `UPDATE` (including `bulk_update`). When the column cannot be read from the SQL, the value is stored as is. Silk does not record `INSERT` statements: Django runs them outside the code path Silk wraps. A masked value is stored as a short HMAC keyed with `SECRET_KEY`, so equal secrets still compare equal, and a query with a masked value is not passed to `EXPLAIN`, whose plan can quote the values. The SQL pages, request panel, SQL patterns, Hotspots and Compare show the query with the stored values filled in as SQL literals.
+- **`manage.py silk`, a command line for coding agents.** Ten read-only commands (`overview`, `requests`, `request`, `patterns`, `pattern`, `hotspots`, `hotspot`, `query`, `compare`, `profile`) print the recorded data as JSON. SQL is printed without its values unless `--show-values` is passed; headers and bodies are never printed.
 - **`SILKY_STORE_SQL_PARAMS`** (default `True`). Set it to `False` to store templates only; the UI then shows `%s` placeholders.
 
 ### Bug Fixes
