@@ -1,4 +1,5 @@
 import re
+from itertools import groupby
 
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseBadRequest
@@ -9,8 +10,17 @@ from django.views.generic import View
 from silk.auth import login_possibly_required, permissions_possibly_required
 from silk.models import Profile, Request, SQLQuery
 from silk.utils.insights import app_frame, parse_frames
+from silk.utils.sql_patterns import sql_table
 from silk.views.code import _code
 from silk.views.sql import _offset_ms
+
+
+def _frame_groups(frames, pos):
+    """Runs of neighbouring app or library frames. Library runs are folded unless they hold the
+    frame whose source is shown, or the traceback has no app frame to show instead."""
+    has_app = any(f['app'] for f in frames)
+    return [{'app': app, 'frames': group, 'open': not has_app or any(pos and f['pos'] == pos for f in group)}
+            for app, group in ((app, list(g)) for app, g in groupby(frames, key=lambda f: f['app']))]
 
 
 class SQLDetailView(View):
@@ -63,8 +73,8 @@ class SQLDetailView(View):
             f['pos'] = n if f['file'].endswith('.py') else None
             f['is_top'] = top is not None and (f['file'], f['line']) == (top['file'], top['line'])
         context = {
-            'frames': frames,
-            'app_frames': sum(1 for f in frames if f['app']),
+            'frame_groups': _frame_groups(frames, pos),
+            'table': sql_table(sql_query.query),
             'sql_query': sql_query,
             'pos': pos,
             'line_num': line_num,

@@ -1,0 +1,16 @@
+{% load silk_filters %}<div class="tablewrap">
+    <table class="reqs cmplist">
+        <thead><tr><th>Endpoint</th><th class="num c-130">Requests</th><th class="num c-160">p95</th><th class="num c-140">Change</th><th class="num c-140">Queries/req</th></tr></thead>
+        <tbody>
+        {% for e in rows %}
+        <tr>
+            <td class="c-path-cell"><a class="row-link path" href="{{ e.link }}" title="Compare only this endpoint">{{ e.key }}</a></td>
+            <td class="num mono" data-label="Requests">{{ e.a.n }} → {{ e.b.n }}</td>
+            <td class="num mono" data-label="p95">{% if e.kind == 'new' %}{{ e.b.p95|dur }}{% elif e.kind == 'gone' %}{{ e.a.p95|dur }}{% else %}{{ e.a.p95|dur }} → {{ e.b.p95|dur }}{% endif %}</td>
+            <td class="num">{% if e.kind == 'new' %}<span class="kind kind--new">only in B</span>{% elif e.kind == 'gone' %}<span class="kind kind--gone">only in A</span>{% else %}<span class="delta {{ e.change.cls }}">{{ e.change.text }}</span>{% endif %}</td>
+            <td class="num mono" data-label="Queries/req">{% with qa=e.a.q|floatformat:"1" qb=e.b.q|floatformat:"1" %}{% if e.kind == 'new' or qa == qb %}{{ qb }}{% elif e.kind == 'gone' %}{{ qa }}{% else %}{{ qa }} → {{ qb }}{% endif %}{% endwith %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>

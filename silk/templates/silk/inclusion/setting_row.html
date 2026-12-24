@@ -1,0 +1,5 @@
+<div class="cfg__row{% if c.risk %} is-risk{% endif %}">
+    <code class="cfg__key">{{ c.key }}</code><code class="cfg__val">{{ c.value }}</code>
+    <span class="cfg__def">{% if c.changed %}default {{ c.default }}{% endif %}</span>
+    {% if c.risk %}<div class="cfg__risk">{{ c.risk }}</div>{% endif %}
+</div>

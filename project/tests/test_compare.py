@@ -51,6 +51,17 @@ class TestCompareRanges(TestCase):
         kinds = {e['key']: e['kind'] for e in data['endpoints']}
         self.assertEqual(kinds, {'shop:list': '', 'shop:new': 'new'})
 
+    def test_endpoints_that_barely_moved_are_kept_apart(self):
+        now = timezone.now()
+        for view, before, after in (('shop:slower', 100, 200), ('shop:same', 400, 410), ('shop:tiny', 2, 4)):
+            request_at(30, before, view=view)
+            request_at(5, after, view=view)
+        request_at(5, 1, view='shop:new')
+        data = compare.compare_ranges((now - timedelta(hours=48), now - timedelta(hours=24)),
+                                      (now - timedelta(hours=24), now))
+        self.assertEqual([e['key'] for e in data['moved']], ['shop:slower', 'shop:new'])
+        self.assertEqual({e['key'] for e in data['steady']}, {'shop:same', 'shop:tiny'})
+
     def test_empty_side_says_so(self):
         request_at(1, 100)
         now = timezone.now()
@@ -81,6 +92,13 @@ class TestCompareViews(TestCase):
         resp = self.client.get(reverse('silk:compare_requests', kwargs={'a_id': a.pk, 'b_id': b.pk}))
         self.assertContains(resp, 'B is 67% faster')
         self.assertContains(self.client.get(reverse('silk:request_detail', kwargs={'request_id': b.pk})), 'Compare with previous')
+
+    def test_sides_say_which_request_is_older(self):
+        old, new = request_at(30, 300), request_at(1, 100)
+        for a, b, tags in ((old, new, ('A · older', 'B · newer')), (new, old, ('A · newer', 'B · older')), (new, new, ('A<', 'B<'))):
+            resp = self.client.get(reverse('silk:compare_requests', kwargs={'a_id': a.pk, 'b_id': b.pk}))
+            for tag in tags:
+                self.assertContains(resp, f'cmpcard__tag">{tag}')
 
     def test_reversed_range_falls_back_with_a_message(self):
         request_at(1, 100)

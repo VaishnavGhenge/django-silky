@@ -1,7 +1,7 @@
 // Compare: two requests, or two time ranges.
 
 .cmp-page { max-width: 1200px; margin: 0 auto; }
-.cmp-page > .tablewrap, .cmp-page > .alert, .cmp-page > .note { margin-bottom: 14px; }
+.cmp-page > .tablewrap, .cmp-page > .alert, .cmp-page > .note, .cmpsteady { margin-bottom: 14px; }
 .seg a { text-decoration: none; }
 
 .input {
@@ -63,6 +63,22 @@
   .cmpvs { display: none; }
   .rrow .input--sm { flex: 1 1 140px; }
   .rngbar__end { margin-left: 0; }
+
+  // The phone layout in _requests.scss places the cells of the Requests list, not these.
+  .cmp-page .cmptable { display: table; }
+  .cmp-page .cmptable thead { display: table-header-group; }
+  .cmp-page .cmptable tbody { display: table-row-group; }
+  .cmp-page .cmptable tr, .cmp-page .cmptable tbody tr { display: table-row; }
+  .cmp-page .cmptable td { display: table-cell; padding: 9px 8px; font-size: 12px; border-bottom: 1px solid var(--border); text-align: left; }
+  .cmp-page .cmptable td.num { text-align: right; }
+  .cmp-page .cmptable th { padding: 9px 8px; }
+  .cmp-page .cmptable th:not(:first-child), .cmp-page .cmptable td:not(:first-child) { width: 20%; }
+  .cmp-page .cmptable th:last-child, .cmp-page .cmptable td:last-child { width: 34%; }
+
+  .cmp-page .cmplist tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+  .cmp-page .cmplist td { display: block; font-size: 12px; }
+  .cmp-page .cmplist td:first-child { flex: 0 0 100%; min-width: 0; font-size: inherit; }
+  .cmp-page .cmplist td[data-label]::before { content: attr(data-label); margin-right: 5px; font: 400 12px var(--sans); color: var(--muted); }
 }
 
 .c-100 { width: 100px; } .c-110 { width: 110px; } .c-130 { width: 130px; } .c-160 { width: 160px; }

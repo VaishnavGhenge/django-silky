@@ -7,7 +7,7 @@
 }
 .btn:hover { border-color: var(--border-strong); color: var(--text) !important; background: var(--row-hover); text-decoration: none; }
 .btn:disabled { opacity: .45; cursor: default; }
-.btn--primary { background: var(--nav); border-color: var(--nav); color: var(--nav-text) !important; }
+.btn--primary { background: var(--nav); border-color: color-mix(in srgb, var(--brand) 55%, var(--nav)); color: var(--nav-text) !important; }
 .btn--primary:hover { background: var(--nav-2); border-color: var(--nav-2); color: var(--nav-text) !important; }
 .btn--danger { color: var(--bad) !important; border-color: color-mix(in srgb, var(--bad) 40%, var(--border)); }
 .btn--danger:hover:not(:disabled) { background: #dc2626; border-color: #dc2626; color: #fff !important; }

@@ -96,5 +96,6 @@ class CompareRequestsView(View):
         a = get_object_or_404(Request, pk=a_id)
         b = get_object_or_404(Request, pk=b_id)
         context = {'request': request, 'mode': 'requests', 'only_changes': request.GET.get('all') != '1',
+                   'a_newer': a.start_time > b.start_time, 'b_newer': b.start_time > a.start_time,
                    **compare.compare_requests(a, b, prefs.thresholds(request)['n1_min'])}
         return render(request, 'silk/compare_requests.html', context)

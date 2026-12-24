@@ -12,13 +12,7 @@
                 <span class="muted" title="Median of {{ ins.usual.n }} requests to {{ ins.usual.endpoint }}">usually {{ ins.usual.ms|dur }} and {{ ins.usual.queries|floatformat:"0" }} quer{{ ins.usual.queries|pluralize:"y,ies" }}</span>
                 {% endif %}
             </div>
-            {% if silk_request.time_taken %}
-            <div class="split__bar" aria-hidden="true"><i style="width:{{ ins.sql_pct|floatformat:'0u' }}%;background:var(--bar-sql)"></i><i style="flex:1;background:var(--bar-py)"></i></div>
-            {% endif %}
-            <div class="split__legend">
-                <span style="--c:var(--bar-sql)">{% if silk_request.num_sql_queries %}SQL <b>{{ ins.db_ms|dur }}</b>, <a href="{{ sql_tab }}">{{ silk_request.num_sql_queries }} quer{{ silk_request.num_sql_queries|pluralize:"y,ies" }}</a>{% if ins.repeat_queries %} ({{ ins.repeat_queries }} repeated){% endif %}{% else %}No SQL{% endif %}</span>
-                {% if silk_request.time_taken %}<span style="--c:var(--bar-py)">Python and other <b>{{ ins.other_ms|dur }}</b>{% if silk_request.pyprofile %}, <a href="{% url 'silk:cprofile' request_id=silk_request.pk %}">see cProfile</a>{% endif %}</span>{% endif %}
-            </div>
+            {% include 'silk/inclusion/time_split.html' with total=silk_request.time_taken sql_ms=ins.db_ms other_ms=ins.other_ms sql_pct=ins.sql_pct queries=silk_request.num_sql_queries repeated=ins.repeat_queries %}
         </div>
 
         {% if ins.repeated %}{% with g=ins.repeated.0 %}

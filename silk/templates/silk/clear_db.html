@@ -28,7 +28,7 @@
 
         {% if msg %}<div class="alert alert--ok"><span>{{ msg }}</span></div>{% endif %}
         {% if risks %}
-        <div class="alert alert--bad"><span><b>{{ risks|length }} setting{{ risks|length|pluralize:" needs,s need" }} attention:</b> {% for r in risks %}<code>{{ r.key }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}. <a href="#sec-recording">Review</a></span></div>
+        <div class="alert alert--bad"><span><b>{{ risks|length }} setting{{ risks|length|pluralize:" needs,s need" }} attention.</b> <a href="#sec-recording">Review</a></span></div>
         {% endif %}
 
         <section class="card sec" id="sec-editor">
@@ -41,13 +41,15 @@
                 <button type="button" class="editor" data-editor="sublime">Sublime Text</button>
                 <button type="button" class="editor" data-editor="none">No links</button>
             </div>
-            <h3 class="h3">Path mapping</h3>
-            <p class="note">Running Django in Docker or a VM? Map the path in recorded tracebacks to your local checkout.</p>
-            <div class="pathmap">
-                <label>Path in tracebacks<input id="path-from" class="input mono" placeholder="/app/" spellcheck="false" autocomplete="off"></label>
-                <span class="pathmap__arrow" aria-hidden="true">→</span>
-                <label>Local path<input id="path-to" class="input mono" placeholder="/Users/you/code/project/" spellcheck="false" autocomplete="off"></label>
-            </div>
+            <details class="fold" id="path-mapping">
+                <summary>Path mapping for Docker or a VM</summary>
+                <p class="note">Map the path in recorded tracebacks to your local checkout.</p>
+                <div class="pathmap">
+                    <label>Path in tracebacks<input id="path-from" class="input mono" placeholder="/app/" spellcheck="false" autocomplete="off"></label>
+                    <span class="pathmap__arrow" aria-hidden="true">→</span>
+                    <label>Local path<input id="path-to" class="input mono" placeholder="/Users/you/code/project/" spellcheck="false" autocomplete="off"></label>
+                </div>
+            </details>
             {% if sample_frame %}
             <p class="preview"><span class="muted">Example:</span> <code>{{ sample_frame.file }}:{{ sample_frame.line }}</code> opens
                 <a id="editor-preview" class="mono" data-editor-file="{{ sample_frame.file }}" data-editor-line="{{ sample_frame.line }}"></a></p>
@@ -56,11 +58,11 @@
 
         <section class="card sec" id="sec-thresholds">
             <h2>Thresholds</h2>
-            <p class="note">What Silky colours amber and red, what the Slow filter on Requests means, and how often a query must repeat to count as N+1. Saved as cookies so the server can use them.</p>
+            <p class="note">Used for colours, filters and N+1 detection.</p>
             <div class="thr">
-                <label>Slow request<span class="thr__in"><input type="number" class="input mono" id="slow-ms" min="50" step="50" value="{{ thresholds.slow_ms }}" data-default="{{ defaults.slow_ms }}"><em>ms</em></span><small>red, and the Slow filter{% if nav.requests %}: {{ nav.slow|num }} of {{ nav.requests|num }} requests{% endif %}</small></label>
+                <label>Slow request<span class="thr__in"><input type="number" class="input mono" id="slow-ms" min="50" step="50" value="{{ thresholds.slow_ms }}" data-default="{{ defaults.slow_ms }}"><em>ms</em></span><small>red, and the Slow filter</small></label>
                 <label>Getting slow<span class="thr__in"><input type="number" class="input mono" id="ok-ms" min="10" step="10" value="{{ thresholds.ok_ms }}" data-default="{{ defaults.ok_ms }}"><em>ms</em></span><small>amber from here, green below</small></label>
-                <label>N+1 after<span class="thr__in"><input type="number" class="input mono" id="n1-min" min="2" max="50" step="1" value="{{ thresholds.n1_min }}" data-default="{{ defaults.n1_min }}"><em>repeats</em></span><small>same query in one request{% if nav.requests %}: {{ nav.n1|num }} requests flagged{% endif %}</small></label>
+                <label>N+1 after<span class="thr__in"><input type="number" class="input mono" id="n1-min" min="2" max="50" step="1" value="{{ thresholds.n1_min }}" data-default="{{ defaults.n1_min }}"><em>repeats</em></span><small>of the same query in one request</small></label>
             </div>
             <div class="sec__actions">
                 <button class="btn btn--primary" type="button" data-apply-thresholds>Apply thresholds</button>
@@ -72,7 +74,7 @@
             <h2>Appearance</h2>
             <div class="silky-rows">
                 <div class="silky-row">
-                    <div><b>Theme</b><small>System follows your operating system.</small></div>
+                    <div><b>Theme</b></div>
                     <div class="seg" role="radiogroup" aria-label="Theme">
                         <button type="button" data-set-theme="system">System</button>
                         <button type="button" data-set-theme="light">Light</button>
@@ -80,7 +82,7 @@
                     </div>
                 </div>
                 <div class="silky-row">
-                    <div><b>Accent colour</b><small>Status colours (2xx green, 5xx red) stay the same in every accent.</small></div>
+                    <div><b>Accent colour</b></div>
                     <div class="accents" role="radiogroup" aria-label="Accent colour">
                         <button type="button" class="accent" data-set-accent="green" style="--sw:#0c4b33"><i></i>Green</button>
                         <button type="button" class="accent" data-set-accent="blue" style="--sw:#1d5fbf"><i></i>Blue</button>
@@ -89,14 +91,14 @@
                     </div>
                 </div>
                 <div class="silky-row">
-                    <div><b>Navigation</b><small>Sidebar, or tabs along the top.</small></div>
+                    <div><b>Navigation</b></div>
                     <div class="seg" role="radiogroup" aria-label="Navigation">
                         <button type="button" data-set-layout="sidebar">Sidebar</button>
                         <button type="button" data-set-layout="top">Top tabs</button>
                     </div>
                 </div>
                 <div class="silky-row">
-                    <div><b>Charts</b><small>Hidden collapses every chart to its title. Each chart also has its own Hide and Show.</small></div>
+                    <div><b>Charts</b><small>Hidden collapses every chart to its title.</small></div>
                     <div class="seg" role="radiogroup" aria-label="Charts">
                         <button type="button" data-charts="shown">Shown</button>
                         <button type="button" data-charts="hidden">Hidden</button>
@@ -112,20 +114,13 @@
         <section class="card sec" id="sec-recording">
             <h2>Recording</h2>
             <p class="note">Read from <code>settings.py</code>. Change them there and restart the server.</p>
-            <div class="cfg">
-                {% for c in recording %}
-                <div class="cfg__row{% if c.risk %} is-risk{% endif %}">
-                    <code class="cfg__key">{{ c.key }}</code><code class="cfg__val">{{ c.value }}</code>
-                    <span class="cfg__def">{% if c.changed %}default {{ c.default }}{% else %}default{% endif %}</span>
-                    {% if c.risk %}<div class="cfg__risk">{{ c.risk }}</div>{% endif %}
-                </div>
-                {% endfor %}
-            </div>
-            <p class="note cfg__retention">
-                {% if retention.mode == 'count' %}Keeps the newest {{ retention.max_requests }} requests.
-                {% elif retention.mode == 'time' %}Keeps {% if retention.max_time_label %}the last {{ retention.max_time_label }}{% else %}everything: no time window is set{% endif %}.
-                {% else %}Keeps at most {{ retention.max_requests }} requests{% if retention.max_time_label %}, none older than {{ retention.max_time_label }}{% endif %}.{% endif %}
-            </p>
+            {% if changed %}<div class="cfg">{% for c in changed %}{% include 'silk/inclusion/setting_row.html' %}{% endfor %}</div>{% endif %}
+            {% if unchanged %}
+            <details class="fold">
+                <summary>{{ unchanged|length }} setting{{ unchanged|length|pluralize }} at the default</summary>
+                <div class="cfg">{% for c in unchanged %}{% include 'silk/inclusion/setting_row.html' %}{% endfor %}</div>
+            </details>
+            {% endif %}
             {% if recommended %}
             <textarea id="recommended-settings" hidden>{{ recommended }}</textarea>
             <div class="sec__actions"><button class="btn" type="button" data-copy-from="#recommended-settings" data-copy-label="Recommended settings copied"><svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-copy"></use></svg>Copy recommended settings</button></div>
@@ -134,12 +129,10 @@
 
         <section class="card sec" id="sec-data">
             <h2>Data</h2>
-            <div class="datastats">
-                <div><b>{{ data.requests|num }}</b><span>requests</span></div>
-                <div><b>{{ data.queries|num }}</b><span>queries</span></div>
-                <div><b>{{ data.profiles }}</b><span>profiles</span></div>
-                <div><b>{% if data.oldest %}{{ data.oldest|timesince }}{% else %}·{% endif %}</b><span>oldest record</span></div>
-            </div>
+            <p class="note">{% if data.oldest %}The oldest of {{ data.requests|num }} requests is {{ data.oldest|timesince }} old.{% else %}Nothing is recorded yet.{% endif %}
+                {% if retention.mode == 'count' %}Silk keeps the newest {{ retention.max_requests|num }}.
+                {% elif retention.mode == 'time' %}Silk keeps {% if retention.max_time_label %}the last {{ retention.max_time_label }}{% else %}everything: no time window is set{% endif %}.
+                {% else %}Silk keeps at most {{ retention.max_requests|num }}{% if retention.max_time_label %}, none older than {{ retention.max_time_label }}{% endif %}.{% endif %}</p>
             <form method="post" action="{% url 'silk:cleardb' %}" class="silky-rows">
                 {% csrf_token %}
                 <div class="silky-row">

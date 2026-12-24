@@ -17,6 +17,8 @@
 .fn__file { font: 11px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
 .fn__calls, .fn__ms { font-family: var(--mono); text-align: right; }
 .fn__ms { font-weight: 600; }
+.fn-more > summary { padding: 8px 10px; font-size: 12px; font-weight: 500; color: var(--text-2); cursor: pointer; }
+.fn-more[open] > summary { border-bottom: 1px solid var(--border); }
 @media (max-width: 760px) { .fn__row { grid-template-columns: minmax(0, 1fr) 50px 70px; } .fn__file { display: none; } }
 
 // Call graph on the profile and cProfile pages, drawn only when asked for.

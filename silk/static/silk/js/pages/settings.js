@@ -20,6 +20,7 @@
     var from = document.getElementById('path-from'), to = document.getElementById('path-to');
     from.value = s.read('silky-path-from', '');
     to.value = s.read('silky-path-to', '');
+    document.getElementById('path-mapping').open = Boolean(from.value || to.value);
     [[from, 'silky-path-from'], [to, 'silky-path-to']].forEach(function (pair) {
       pair[0].addEventListener('input', function () { s.write(pair[1], pair[0].value); refreshEditor(); });
     });

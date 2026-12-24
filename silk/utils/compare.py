@@ -19,6 +19,8 @@ MAX_ROWS = 20000      # requests read per side
 ACTIVITY_BUCKETS = 72
 PATTERNS_SHOWN = 12
 ENDPOINTS_IN_MENU = 100
+STEADY_PCT = 5        # changes below this are called "about the same"
+STEADY_MS = 5
 
 
 def endpoint_key(view_name, path):
@@ -98,12 +100,12 @@ def compare_requests(a, b, repeat_min=REPEAT_MIN):
     ta, tb = a.time_taken or 0, b.time_taken or 0
     time_pct = abs(tb - ta) / ta * 100 if ta else 0
     qd = b.num_sql_queries - a.num_sql_queries
-    if time_pct < 5:
+    if time_pct < STEADY_PCT:
         kind, headline = 'neutral', 'B takes about the same time'
     else:
         kind = 'ok' if tb < ta else 'bad'
         headline = f'B is {time_pct:.0f}% {"faster" if tb < ta else "slower"}'
-    queries = f'and runs {abs(qd)} {"fewer" if qd < 0 else "more"} queries' if qd else 'with the same number of queries'
+    queries = f'and runs {"fewer" if qd < 0 else "more"} queries' if qd else 'with the same number of queries'
 
     diff = []
     for h in set(A['patterns']) | set(B['patterns']):
@@ -121,7 +123,7 @@ def compare_requests(a, b, repeat_min=REPEAT_MIN):
 
     return {
         'A': A, 'B': B,
-        'verdict': {'kind': kind, 'headline': headline, 'detail': f'({fmt_ms(ta)} → {fmt_ms(tb)}) {queries}.'},
+        'verdict': {'kind': kind, 'headline': headline, 'detail': f'{queries}.'},
         'metrics': [
             row('Total time', ta, tb, 'ms'),
             row('DB time', A['db'], B['db'], 'ms'),
@@ -264,6 +266,13 @@ def _endpoint_counts(rng):
     return by
 
 
+def _is_steady(e):
+    """Whether an endpoint's p95 moved too little to act on: under STEADY_PCT percent or STEADY_MS."""
+    if e['d'] is None:
+        return False
+    return abs(e['d']) < STEADY_MS or abs(e['d']) < e['a']['p95'] * STEADY_PCT / 100
+
+
 def compare_ranges(a, b, ep='', repeat_min=REPEAT_MIN):
     ra, rb = _rows(a, ep), _rows(b, ep)
     total_a, total_b = _range_total(a, ep, ra), _range_total(b, ep, rb)
@@ -278,19 +287,16 @@ def compare_ranges(a, b, ep='', repeat_min=REPEAT_MIN):
     else:
         d95 = (B['p95'] - A['p95']) / A['p95'] * 100 if A['p95'] else 0
         dq = B['q'] - A['q']
-        same = abs(d95) < 5
-        queries = ('queries per request unchanged' if abs(dq) < .5
-                   else f'queries per request {"down" if dq < 0 else "up"} from {A["q"]:.1f} to {B["q"]:.1f}')
+        same = abs(d95) < STEADY_PCT
+        queries = 'about the same' if abs(dq) < .5 else 'fewer' if dq < 0 else 'more'
         verdict = {'kind': 'neutral' if same else 'ok' if d95 < 0 else 'bad',
                    'headline': 'p95 about the same' if same else f'p95 {abs(d95):.0f}% {"lower" if d95 < 0 else "higher"} in B',
-                   'detail': f'({fmt_ms(A["p95"])} → {fmt_ms(B["p95"])}), {queries}. Based on {len(ra)} and {len(rb)} requests.'}
+                   'detail': f'with {queries} queries per request.'}
 
-    def row(label, key, fmt, lower=True):
-        return {'label': label, 'a': A[key], 'b': B[key], 'fmt': fmt,
-                'change': _change(A[key], B[key], lower, fmt) if lower is not None else
-                {'text': f'{"+" if B[key] - A[key] > 0 else ""}{B[key] - A[key]:.0f}', 'cls': ''}}
+    def row(label, key, fmt):
+        return {'label': label, 'a': A[key], 'b': B[key], 'fmt': fmt, 'change': _change(A[key], B[key], True, fmt)}
 
-    metrics = [row('Requests', 'n', 'int', None), row('p50', 'p50', 'ms'), row('p95', 'p95', 'ms'),
+    metrics = [row('p50', 'p50', 'ms'), row('p95', 'p95', 'ms'),
                row('Queries per request', 'q', 'f1'), row('DB time per request', 'db', 'ms'),
                row('5xx rate', 'err', 'pct'), row('Requests with N+1', 'n1', 'pct')]
 
@@ -328,7 +334,10 @@ def compare_ranges(a, b, ep='', repeat_min=REPEAT_MIN):
     counts_a, counts_b = _endpoint_counts(a), _endpoint_counts(b)
     menu = sorted(set(counts_a) | set(counts_b), key=lambda k: -(counts_a.get(k, 0) + counts_b.get(k, 0)))[:ENDPOINTS_IN_MENU]
     return {
-        'A': A, 'B': B, 'verdict': verdict, 'metrics': metrics, 'endpoints': endpoints, 'patterns': patterns,
+        'A': A, 'B': B, 'verdict': verdict, 'metrics': metrics, 'endpoints': endpoints,
+        'moved': [e for e in endpoints if not _is_steady(e)], 'steady': [e for e in endpoints if _is_steady(e)],
+        'steady_pct': STEADY_PCT, 'steady_ms': STEADY_MS,
+        'patterns': patterns,
         'low_sample': (0 < len(ra) < 10) or (0 < len(rb) < 10),
         'activity': _activity((a, b), ep),
         'menu': [{'key': k, 'na': counts_a.get(k, 0), 'nb': counts_b.get(k, 0)} for k in menu],

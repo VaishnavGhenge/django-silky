@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from silk.config import SilkyConfig
-from silk.models import Response
+from silk.models import Profile, Response
 
 from .factories import RequestMinFactory, SQLQueryFactory
 
@@ -78,3 +78,56 @@ class TestFocusedPages(TestCase):
         self.assertIn('data-value="cprofile" aria-pressed="true"', self.page('profiling'))
         html = self.client.get(reverse('silk:profiling'), {'tab': 'blocks'}).content.decode()
         self.assertIn('data-value="blocks" aria-pressed="true"', html)
+
+    def test_a_request_without_queries_shows_its_time_once(self):
+        html = self.page('request_detail', self.record(time_taken=750).pk)
+        overview = html[html.index('class="timesum"'):html.index('split__legend')]
+        self.assertIn('>750 ms<', overview)
+        self.assertNotIn('Python and other', html)
+
+    def test_query_page_folds_library_frames(self):
+        request = self.record(single=[210])
+        query = request.queries.get()
+        lib = '/venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py'
+        query.traceback = (f'  File "{lib}", line 1574, in execute_sql\n    cursor.execute(sql, params)\n'
+                           '  File "/srv/shop/views.py", line 5, in checkout\n    Item.objects.count()\n')
+        query.save()
+        url = reverse('silk:request_sql_detail', args=[request.pk, query.pk])
+        html = self.client.get(url).content.decode()
+        self.assertEqual(html.count('210 ms'), 1)
+        self.assertIn('</span> table_0</h1>', html)
+        self.assertIn('<details class="tb-lib">', html)
+        self.assertLess(html.index('1 library frame<'), html.index('/srv/shop/views.py'))
+        # Asking for the source of a library frame opens the run it is in.
+        html = self.client.get(url, {'pos': 1, 'line_num': 1574, 'file_path': lib}).content.decode()
+        self.assertIn('<details class="tb-lib" open>', html)
+
+    def test_query_page_shows_every_frame_when_none_is_app_code(self):
+        request = self.record(single=[210])
+        query = request.queries.get()
+        query.traceback = '  File "/venv/lib/python3.12/site-packages/a/b.py", line 1, in run\n    go()\n'
+        query.save()
+        html = self.client.get(reverse('silk:request_sql_detail', args=[request.pk, query.pk])).content.decode()
+        self.assertIn('<details class="tb-lib" open>', html)
+
+    def test_profile_splits_its_time_and_links_to_its_queries(self):
+        request = self.record(single=[210])
+        profile = Profile.objects.create(name='checkout', request=request, time_taken=1000, start_time=timezone.now())
+        profile.queries.set(request.queries.all())
+        html = self.client.get(reverse('silk:request_profile_detail', args=[request.pk, profile.pk])).content.decode()
+        self.assertEqual((html.count('>210 ms<'), html.count('>790 ms<')), (1, 1))
+        self.assertIn(reverse('silk:request_and_profile_sql', args=[request.pk, profile.pk]) + '">1 query<', html)
+
+    def test_cprofile_folds_functions_after_the_first_25(self):
+        row = '        1    0.001    0.001    0.001    0.001 /srv/shop/views.py:{}(step_{})'
+        text = '30 function calls in 0.030 seconds\n' + '\n'.join(row.format(i, i) for i in range(30))
+        html = self.page('cprofile', self.record(pyprofile=text).pk)
+        self.assertIn('5 more functions', html)
+        self.assertIn('<bdi>', html)
+
+    def test_settings_lists_changed_and_risky_values_and_folds_the_defaults(self):
+        html = self.page('cleardb')
+        shown, folded = html[html.index('id="sec-recording"'):html.index('id="sec-data"')].split('at the default', 1)
+        self.assertIn('SILKY_AUTHENTICATION', shown)
+        self.assertNotIn('is-risk', folded)
+        self.assertEqual(html.count('>SILKY_AUTHENTICATION<'), 1)

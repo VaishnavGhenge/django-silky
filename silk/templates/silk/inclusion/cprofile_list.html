@@ -1,0 +1,8 @@
+{# The first functions of a cProfile run, with the rest folded. #}
+{% include 'silk/inclusion/cprofile_rows.html' with rows=rows|slice:":25" %}
+{% if rows|length > 25 %}
+<details class="fn-more">
+    <summary>{{ rows|slice:"25:200"|length }} more functions</summary>
+    {% include 'silk/inclusion/cprofile_rows.html' with rows=rows|slice:"25:200" %}
+</details>
+{% endif %}

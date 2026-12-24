@@ -20,10 +20,10 @@
         {% endif %}
     </div>
 
-    <div class="kpis">
-        <div class="kpi"><span>Time</span><b>{{ profile.time_taken|dur }}</b></div>
-        <div class="kpi"><span>Time in SQL</span><b>{{ profile.time_spent_on_sql_queries|dur }}</b></div>
-        <div class="kpi"><span>Queries</span><b>{{ profile.queries.count }}</b></div>
+    {% if silk_request %}{% url 'silk:request_and_profile_sql' silk_request.pk profile.pk as sql_tab %}{% else %}{% url 'silk:profile_sql' profile.pk as sql_tab %}{% endif %}
+    <div class="timesum">
+        <div class="timesum__head"><b class="timesum__total">{{ profile.time_taken|dur }}</b></div>
+        {% include 'silk/inclusion/time_split.html' with total=profile.time_taken %}
     </div>
 
     <section class="card">
@@ -39,9 +39,6 @@
 
     {% if silk_request.prof_file %}
         {% include 'silk/inclusion/callgraph.html' %}
-    {% endif %}
-    {% if silk_request.pyprofile %}
-    <p class="muted small"><a href="{% url 'silk:cprofile' request_id=silk_request.pk %}">See the request's cProfile output</a></p>
     {% endif %}
 </div>
 {% endblock %}
