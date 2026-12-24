@@ -11,7 +11,7 @@
         </div>
         {% if silk_request.time_taken %}
         <div class="split">
-            <div class="split__bar"><i style="width:{{ ins.sql_pct|floatformat:'0' }}%;background:var(--bar-sql)"></i><i style="flex:1;background:var(--bar-py)"></i></div>
+            <div class="split__bar"><i style="width:{{ ins.sql_pct|floatformat:'0u' }}%;background:var(--bar-sql)"></i><i style="flex:1;background:var(--bar-py)"></i></div>
             <div class="split__legend"><span style="--c:var(--bar-sql)">SQL {{ ins.sql_pct|floatformat:"0" }}%</span><span style="--c:var(--bar-py)">Python and other</span></div>
         </div>
         {% endif %}
@@ -47,7 +47,7 @@
             {% for item in ins.slowest %}
             <a class="wf__row" href="{% url 'silk:request_sql_detail' request_id=silk_request.pk sql_id=item.query.pk %}">
                 <span class="wf__sql">{{ item.query.display_query|truncatechars:160 }}</span>
-                <span class="wf__track"><i style="width:{{ item.pct|floatformat:'0' }}%"></i></span>
+                <span class="wf__track"><i style="width:{{ item.pct|floatformat:'0u' }}%"></i></span>
                 <span class="wf__ms">{{ item.query.time_taken|dur }}</span>
             </a>
             {% endfor %}

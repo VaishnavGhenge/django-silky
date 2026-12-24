@@ -22,6 +22,7 @@ Silk now stores each query as its SQL template with the parameters in a separate
 - **Repeated writes get advice that fits.** A repeated `UPDATE` or `DELETE` was told to use `select_related()`, or to cache the result when the values were identical. The likely fix is now `bulk_update()`, `.update()` or `.delete()` on one queryset, with a note on the signals and methods they skip.
 - **Lookups by string value group into one pattern.** String parameters were inserted without quotes, so the pattern fingerprint kept them, and every session key got its own pattern. Patterns are now hashed from the template.
 - **Duplicate or N+1 is decided on SQL and parameters.** Identical templates with different parameters count as an N+1, the same template with the same parameters as a duplicate.
+- **Charts and links work in every locale.** With a decimal-comma language such as Dutch, German or French, or with `USE_THOUSAND_SEPARATOR`, Silk wrote `left:50,5%` and `?b=1,234` into its pages: chart dots collapsed into a corner, bars were empty, and links to a code block or editor line above 999 were wrong.
 - **An invalid regex in `SILKY_SENSITIVE_KEYS` no longer raises in the query path.** A key such as `tok(en` that does not compile as a regex is matched literally.
 
 ### Performance
