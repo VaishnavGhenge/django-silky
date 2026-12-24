@@ -22,7 +22,7 @@ from silk.utils.sql_params import display_sql
 REPEAT_MIN = N1_MIN
 P95_SAMPLE = 20000      # newest queries read to estimate each pattern's p95
 SLOW_PATTERN_MS = 100   # the "p95 ≥" chip on the SQL page
-_TABLE = re.compile(r'\b(?:FROM|INTO|UPDATE)\s+[`"\[]?([\w.]+)', re.I)
+_TABLE = re.compile(r'\bEXTRACT\s*\(\s*\w+\s+FROM\b|\b(?:FROM|INTO|UPDATE)\s+[`"\[]?([\w.]+)', re.I)
 _TYPE = re.compile(r'^\s*(SELECT|INSERT|UPDATE|DELETE)\b', re.I)
 
 
@@ -32,8 +32,83 @@ def sql_type(sql):
 
 
 def sql_table(sql):
-    m = _TABLE.search(sql or '')
-    return m.group(1) if m else '?'
+    return next((m.group(1) for m in _TABLE.finditer(sql or '') if m.group(1)), '?')
+
+
+_LITERAL = re.compile(r"""'(?:[^']|'')*'|%s|(?<![\w."`\[])\d+(?:\.\d+)?\b""")
+_SELECT_PART = re.compile(r'[(),]|\bFROM\b', re.I)
+_CLAUSE = re.compile(r'[()]|\b(?:WHERE|GROUP BY|HAVING|ORDER BY|LIMIT|OFFSET|FETCH|FOR UPDATE|UNION|INTERSECT|EXCEPT)\b', re.I)
+_EXPRESSION = re.compile(r'\(|^DISTINCT\b|\bCASE\b', re.I)
+BRIEF_READ = 20000   # characters of a query that brief_sql() looks at
+
+
+def _top_level(pattern, text):
+    """Matches of `pattern` outside parentheses. The pattern has to match the parentheses too."""
+    depth = 0
+    for m in pattern.finditer(text):
+        if m.group() == '(':
+            depth += 1
+        elif m.group() == ')':
+            depth -= 1
+        elif not depth:
+            yield m
+
+
+def _unwrap_where(text):
+    """'WHERE (a AND b) ORDER BY c' without the parentheses Django puts around the whole condition."""
+    if not text.upper().startswith('WHERE ('):
+        return text
+    depth = 0
+    for i in range(6, len(text)):
+        depth += (text[i] == '(') - (text[i] == ')')
+        if not depth:
+            rest = text[i + 1:].strip()
+            return f'WHERE {text[7:i]} {rest}'.strip() if not rest or _CLAUSE.match(rest) else text
+    return text
+
+
+def _brief_select(sql):
+    start, items, rest = len('SELECT'), [], None
+    for m in _top_level(_SELECT_PART, sql):
+        items.append(sql[start:m.start()].strip())
+        start = m.end()
+        if m.group() != ',':
+            rest = sql[start:].strip()
+            break
+    if rest is None:
+        return sql
+    shown = [re.sub(r'\s+AS\s+\w+$', '', i, flags=re.I) for i in items if _EXPRESSION.search(i)]
+    out = [', '.join(shown)] if shown else []
+    if rest.startswith('('):
+        return ' '.join(out + ['FROM', rest])
+    clause = next(_top_level(_CLAUSE, rest), None)
+    source, rest = (rest[:clause.start()], rest[clause.start():]) if clause else (rest, '')
+    joined = re.findall(r'\bJOIN\s+([\w.]+)', source, re.I)
+    if joined:
+        out.append('JOIN ' + ', '.join(joined))
+    out.append(_unwrap_where(rest))
+    return ' '.join(o for o in out if o) or 'all rows'
+
+
+def brief_sql(sql):
+    """The part of a query that tells it from others on the same table, on one line.
+
+    Shown next to its type and table, so those are left out, as are plain selected columns, join conditions,
+    quotes and values: 'COUNT(*) WHERE is_active AND category_id = ?'. For reading only, it is not valid SQL.
+    """
+    text = _LITERAL.sub('?', (sql or '')[:BRIEF_READ])
+    text = re.sub(r'\s+', ' ', re.sub(r'["`\[\]]|::\w+', '', text)).strip()
+    text = re.sub(r'\(\?(?:, ?\?)+\)', lambda m: f"({m.group().count('?')} values)", text)
+    table, kind = sql_table(text), sql_type(text)
+    text = re.sub(r' RETURNING .*$', '', text.replace(table + '.', ''), flags=re.I)
+    if kind == 'SELECT':
+        return _brief_select(text)
+    if kind == 'INSERT':
+        m = re.match(r'INSERT .*?\(([^()]*)\) (?:VALUES|SELECT)\b', text, re.I)
+        return m.group(1) if m else text
+    if kind in ('UPDATE', 'DELETE'):
+        return _unwrap_where(re.sub(r'^(?:UPDATE|DELETE FROM) \S+ ?', '', text, flags=re.I)) or 'all rows'
+    return text
 
 
 def _queries():
@@ -148,7 +223,8 @@ def histogram(values, bins=24):
     for v in values:
         counts[min(bins - 1, int(v / top * bins))] += 1
     peak = max(counts) or 1
-    return {'bars': [max(4, round(c / peak * 100)) if c else 0 for c in counts], 'max': top}
+    return {'bars': [{'h': max(4, round(c / peak * 100)) if c else 0, 'n': c, 'lo': top * i / bins, 'hi': top * (i + 1) / bins}
+                     for i, c in enumerate(counts)], 'max': top}
 
 
 def pattern_detail(pattern_hash, repeat_min=REPEAT_MIN):

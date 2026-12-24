@@ -2,15 +2,11 @@
 <div id="split" class="splitview{% if detail %} has-detail{% endif %}">
     <section class="splitview__main">
         {% if rows %}
-        {% if count >= 3 %}
-        <div class="alert alert--neutral"><span><b>The top 3 lines cause {{ top3_share|floatformat:"0" }}% of all DB time.</b> Fixing these pays off first.</span></div>
-        {% endif %}
         <div class="tablewrap">
-            <table class="reqs">
+            <table class="reqs rowcards">
                 <thead><tr>
                     <th>Code</th>
                     <th class="num c-80 col-opt">Queries</th>
-                    <th class="num c-80 col-opt">Requests</th>
                     <th class="num c-90 col-opt">Per request</th>
                     <th class="num c-140">DB time</th>
                 </tr></thead>
@@ -18,16 +14,15 @@
                 {% for r in rows %}
                 <tr class="{% if r.code_location == open_loc %}is-open{% endif %}">
                     <td class="c-path-cell">
-                        <a class="row-link hot__loc" href="{{ hot_url }}?{{ r.link }}" hx-get="{{ hot_url }}?{{ r.link }}" hx-target="#split" hx-swap="outerHTML" hx-push-url="true" title="{{ r.func }}()">
-                            <span class="loc"><span class="loc__dir"><bdi>{{ r.file|app_path|path_dir }}</bdi></span><b>{{ r.file|path_name }}:{{ r.line }}</b></span>
-                            {% if r.repeats %}<span class="flag" title="Ran 3+ queries in one request ({{ r.repeats }} request{{ r.repeats|pluralize }}): it sits in a loop">In a loop</span>{% endif %}
+                        <a class="row-link pat pat--line" href="{{ hot_url }}?{{ r.link }}" hx-get="{{ hot_url }}?{{ r.link }}" hx-target="#split" hx-swap="outerHTML" hx-push-url="true">
+                            <code title="{{ r.file|app_path }}:{{ r.line }}{% if r.func %} in {{ r.func }}{% endif %}">{{ r.file|path_tail }}:{{ r.line }}</code>
+                            {% if r.repeats %}<span class="flag" title="Ran {{ repeat_min }}+ queries in one request ({{ r.repeats }} request{{ r.repeats|pluralize }}): it sits in a loop">In a loop</span>{% endif %}
+                            {% if r.code %}<span class="pat__brief">{{ r.code }}</span>{% endif %}
                         </a>
-                        {% if r.code %}<code class="hot__code">{{ r.code }}</code>{% endif %}
                     </td>
-                    <td class="num mono col-opt">{{ r.calls|num }}</td>
-                    <td class="num mono col-opt">{{ r.requests|num }}</td>
-                    <td class="num mono col-opt">{{ r.per_request|floatformat:"1" }}</td>
-                    <td class="num"><div class="timecell t-good"><b>{{ r.total|dur }} <span class="muted">{{ r.share|floatformat:"0" }}%</span></b><span class="timebar"><i style="width:{{ r.bar }}%"></i></span></div></td>
+                    <td class="num mono col-opt" data-label="Queries">{{ r.calls|num }}</td>
+                    <td class="num mono col-opt" data-label="Per request">{{ r.per_request|floatformat:"1" }}</td>
+                    <td class="num"><div class="timecell t-good"><b>{{ r.total|dur }} <span class="muted">{% if r.share < 1 %}&lt; 1{% else %}{{ r.share|floatformat:"0" }}{% endif %}%</span></b><span class="timebar"><i style="width:{{ r.bar }}%"></i></span></div></td>
                 </tr>
                 {% endfor %}
                 </tbody>
@@ -48,7 +43,7 @@
             </div>
             {% if d.func %}<div class="d-meta"><span>{% if d.func == 'template' %}Django template{% else %}{{ d.func }}(){% endif %}</span></div>{% endif %}
             <div class="d-actions">
-                <a class="btn" data-editor-file="{{ d.file }}" data-editor-line="{{ d.line }}" href="vscode://file{{ d.file }}:{{ d.line }}"><svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-code"></use></svg>Open in editor</a>
+                {% include "silk/inclusion/open_in_editor.html" with file=d.file line=d.line only %}
             </div>
         </div>
         <div class="d-body">
@@ -72,7 +67,7 @@
                 {% for p in d.patterns %}
                 <a class="group" href="{% url 'silk:sql' %}?p={{ p.pattern_hash }}">
                     <span class="group__n{% if p.repeats %} is-hot{% endif %}">{{ p.calls|num }}×</span>
-                    <span class="wf__sql"><span class="sqltype t-{{ p.type }}">{{ p.type }}</span> {{ p.table }}{% if p.via %} <span class="group__via" title="Runs in {{ p.via.short }}:{{ p.via.line }}">via {{ p.via.func }}()</span>{% endif %} <span class="muted">{{ p.sql|truncatechars:120 }}</span></span>
+                    <span class="wf__sql"><span class="sqltype t-{{ p.type }}">{{ p.type }}</span> {{ p.table }}{% if p.via %} <span class="group__via" title="Runs in {{ p.via.short }}:{{ p.via.line }}">via {{ p.via.func }}()</span>{% endif %} <span class="muted">{{ p.sql|brief_sql|truncatechars:200 }}</span></span>
                     <span class="wf__ms">{{ p.total|dur }}</span>
                 </a>
                 {% endfor %}

@@ -26,3 +26,9 @@ def silky_nav_counts(context):
         return {}
     th = thresholds(request)
     return nav_counts(th['slow_ms'], th['n1_min'])
+
+
+@register.simple_tag(takes_context=True)
+def silky_editors(context):
+    from silk.utils.editors import editors_for
+    return editors_for(context.get('request'))

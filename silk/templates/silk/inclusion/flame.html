@@ -1,0 +1,13 @@
+{% load silk_filters %}
+{# Flame graph from flame.flame(). Click a frame to zoom; charts.js handles zoom and tooltips. #}
+<section class="card" data-flame>
+    <div class="chart__head">
+        <h2 class="card__title">Flame graph</h2>
+        <button type="button" class="btn btn--sm" data-flame-reset hidden>Reset zoom</button>
+    </div>
+    <p class="muted small">Wider means more time. Click to zoom in.</p>
+    <div class="flame" style="height:{{ flame.rows|flame_height }}px">
+        {% for f in flame.frames %}<button type="button" class="flame__f o-{{ f.origin }}" data-x="{{ f.x|floatformat:'3u' }}" data-w="{{ f.w|floatformat:'3u' }}" style="left:{{ f.x|floatformat:'3u' }}%;width:{{ f.w|floatformat:'3u' }}%;top:{{ f.depth|flame_height }}px" data-tip="{{ f.ms|dur }}, {{ f.w|floatformat:'1' }}%" data-tip-name="{{ f.name }}" data-tip-more="{{ f.where|app_path }}"><b>{{ f.name }}</b></button>{% endfor %}
+    </div>
+    <p class="muted small chart__foot">Left out: calls under 0.5%{% if flame.hidden %} and {{ flame.hidden }} library call{{ flame.hidden|pluralize }} that only call the next one{% endif %}.</p>
+</section>

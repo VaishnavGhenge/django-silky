@@ -15,8 +15,9 @@ from silk.request_filters import (
     FiltersManager,
     filters_from_request,
 )
-from silk.utils import profiling_data
+from silk.utils import prefs, profiling_data
 from silk.utils.pagination import clean_per_page, get_page
+from silk.utils.timeline import timeline
 from silk.views.requests import filter_form_is_valid
 
 
@@ -31,6 +32,7 @@ def _is_uuid(value):
 class ProfilingView(View):
     show = [5, 10, 25, 100, 250]
     default_show = 25
+    blocks_shown = 100
     order_by = ['Recent',
                 'Name',
                 'Function Name',
@@ -181,11 +183,18 @@ class ProfilingView(View):
             tab = 'blocks' if blocks or q or not cprofile_count else 'cprofile'
         ctx = {
             'q': q, 'tab': tab, 'sort': sort,
-            'blocks': blocks,
+            'blocks': blocks, 'block_count': len(blocks),
             'cprofile_count': cprofile_count,
             'profile_count': qs.count(),
-            'detail': None, 'cprofile': None,
+            'detail': None, 'cprofile': None, 'strip_runs': profiling_data.STRIP_RUNS,
         }
+        if tab == 'blocks':
+            ctx['blocks'] = blocks[:self.blocks_shown]
+        if tab == 'blocks' and not silk_request:
+            ctx['axis'] = profiling_data.run_strips(qs, ctx['blocks'])
+        if silk_request:
+            ctx['timeline'] = timeline(silk_request.start_time, silk_request.time_taken, silk_request.profile_set.all(),
+                                       silk_request.queries.all(), prefs.thresholds(request)['n1_min'])
         block_id = request.GET.get('b', '')
         if tab == 'blocks' and block_id.isdigit():
             ctx['detail'] = profiling_data.block_detail(qs, int(block_id))
@@ -195,7 +204,7 @@ class ProfilingView(View):
             opened = requests_qs.filter(pk=open_id).first() if _is_uuid(open_id) else None
             if opened:
                 ctx['cprofile'] = {'request': opened,
-                                   **profiling_data.parse_cprofile(opened.pyprofile, request.GET.get('cs', 'cumtime'))}
+                                   **profiling_data.cprofile_page(opened, request.GET.get('cs', 'cumtime'))}
         return ctx
 
     def _render(self, request, context):

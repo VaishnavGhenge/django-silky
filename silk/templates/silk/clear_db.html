@@ -1,6 +1,6 @@
 {% extends 'silk/base/base.html' %}
 {% load silk_assets %}
-{% load silk_filters %}
+{% load silk_filters silk_nav %}
 
 {% block pagetitle %}Silky - Settings{% endblock %}
 
@@ -34,12 +34,11 @@
         <section class="card sec" id="sec-editor">
             <h2>Editor</h2>
             <p class="note">Where “Open in editor” and traceback links go.</p>
+            {% silky_editors as editors %}
             <div class="editors" role="radiogroup" aria-label="Editor">
-                <button type="button" class="editor" data-editor="vscode">VS Code</button>
-                <button type="button" class="editor" data-editor="cursor">Cursor</button>
-                <button type="button" class="editor" data-editor="pycharm">PyCharm</button>
-                <button type="button" class="editor" data-editor="sublime">Sublime Text</button>
-                <button type="button" class="editor" data-editor="none">No links</button>
+                {% for e in editors %}<button type="button" class="editor" data-editor="{{ e.key }}" data-editor-label="{{ e.name }}"><svg class="silk-icon" aria-hidden="true"><use href="#i-editor-{{ e.key }}"></use></svg>{{ e.name }}{% if e.installed %} <small>Installed</small>{% endif %}</button>
+                {% endfor %}
+                <button type="button" class="editor" data-editor="none" data-editor-label="No links">No links</button>
             </div>
             <details class="fold" id="path-mapping">
                 <summary>Path mapping for Docker or a VM</summary>

@@ -1,0 +1,26 @@
+{% load silk_filters %}
+{# Blocks and queries on one time axis, from timeline.timeline(). `current` is the block whose page this is. #}
+<section class="card tline" aria-label="Timeline">
+    <div class="chart__head">
+        <h2 class="card__title">Timeline</h2>
+        <div class="split__legend">
+            {% if timeline.blocks %}<span class="o-app">Code blocks</span>{% endif %}
+            {% if timeline.queries %}<span class="o-db">SQL</span>{% endif %}
+            {% if timeline.repeated %}<span class="o-rep">Repeated SQL</span>{% endif %}
+        </div>
+    </div>
+    <div class="tline__plot">
+        {% for t in timeline.ticks %}<span class="tline__tick" style="left:{{ t.x|floatformat:'2u' }}%"><em>{{ t.ms|tick }}</em></span>{% endfor %}
+        {% if timeline.blocks %}
+        <div class="tline__lanes" style="height:{{ timeline.lanes|flame_height }}px">
+            {% for b in timeline.blocks %}<a class="tline__b o-app{% if b.exception_raised %} is-bad{% endif %}{% if current == b.pk %} is-current{% endif %}" style="left:{{ b.x|floatformat:'3u' }}%;width:{{ b.w|floatformat:'3u' }}%;top:{{ b.lane|flame_height }}px" href="{% if silk_request %}{% url 'silk:request_profile_detail' silk_request.pk b.pk %}{% else %}{% url 'silk:profile_detail' b.pk %}{% endif %}" data-tip="{{ b.time_taken|dur }}" data-tip-name="{{ b.name|default:b.func_name|default:'anonymous block' }}{% if b.exception_raised %} (raised){% endif %}" data-tip-more="starts at {{ b.lo|dur }}"><b>{{ b.name|default:b.func_name|default:"anonymous block" }}</b></a>{% endfor %}
+        </div>
+        {% endif %}
+        {% if timeline.queries %}
+        <div class="tline__sql">
+            {% for q in timeline.queries %}<a class="tline__q {% if q.repeats %}o-rep{% else %}o-db{% endif %}" style="left:{{ q.x|floatformat:'3u' }}%;width:{{ q.w|floatformat:'3u' }}%" href="{% if silk_request %}{% url 'silk:request_sql_detail' silk_request.pk q.pk %}{% else %}{% url 'silk:profile_sql_detail' current q.pk %}{% endif %}" data-tip="{{ q.time_taken|dur }}" data-tip-name="{{ q.type }} {{ q.table }}" data-tip-more="starts at {{ q.lo|dur }}{% if q.repeats %}, same query {{ q.repeats }} times{% endif %}" aria-label="{{ q.type }} {{ q.table }}, {{ q.time_taken|dur }}"></a>{% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    {% if timeline.left_out %}<p class="muted small chart__foot">The {{ timeline.queries|length }} longest queries are drawn, {{ timeline.left_out|num }} shorter ones are not.</p>{% endif %}
+</section>

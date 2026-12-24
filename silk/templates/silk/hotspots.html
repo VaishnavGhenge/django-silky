@@ -12,7 +12,7 @@
 <div class="req-head">
     <div>
         <h1>Hotspots</h1>
-        <p class="sub">Lines of your code ranked by the database time they cause, across every recorded request.</p>
+        <p class="sub">Lines of your code ranked by the database time they cause.{% if count > 3 %} <b>The top 3 cause {{ top3_share|floatformat:"0" }}% of it.</b>{% endif %}</p>
     </div>
 </div>
 {% include 'silk/inclusion/hotspots_split.html' %}

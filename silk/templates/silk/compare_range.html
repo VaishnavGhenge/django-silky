@@ -35,7 +35,7 @@
             </span>
         </div>
         <div class="inlinechart" data-chart="cmp-activity">
-            <div class="act" aria-hidden="true">{% for bar in activity.bars %}<i class="{{ bar.cls }}" style="height:{{ bar.h }}%"></i>{% endfor %}</div>
+            <div class="act" aria-hidden="true">{% for bar in activity.bars %}<i class="{{ bar.cls }}" style="height:{{ bar.h }}%" data-tip="{{ bar.n }} request{{ bar.n|pluralize }}" data-tip-name="{% if bar.cls == 'in-a' %}Range A{% elif bar.cls == 'in-b' %}Range B{% else %}Not compared{% endif %}" data-tip-more="from {{ bar.at|date:'M j, H:i' }}"></i>{% endfor %}</div>
             <div class="act__axis"><span>{{ activity.lo|date:"M j, H:i" }}</span><span>{{ activity.hi|date:"M j, H:i" }}</span></div>
         </div>
         <div class="rrow rrow--a"><span class="rrow__tag">A</span>
@@ -70,7 +70,7 @@
 
     <h2 class="h3 h3--row">Query patterns<span class="muted small">calls per request, largest time change first</span></h2>
     <div class="tablewrap">
-        <table class="reqs cmplist">
+        <table class="reqs rowcards">
             <thead><tr><th>Pattern</th><th class="num c-160">Calls/req</th><th class="num c-140">Time/req change</th></tr></thead>
             <tbody>
             {% for p in patterns %}

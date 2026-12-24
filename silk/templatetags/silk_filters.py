@@ -118,17 +118,9 @@ def app_path(value):
 
 @register.filter
 @stringfilter
-def path_dir(value):
-    """Directory part of a path, with a trailing slash ('' when there is none)."""
-    head, sep, _ = value.rpartition('/')
-    return head + sep
-
-
-@register.filter
-@stringfilter
-def path_name(value):
-    """File name part of a path."""
-    return value.rpartition('/')[2]
+def path_tail(value):
+    """File name with its folder: 'catalog/views.py'."""
+    return '/'.join(value.split('/')[-2:])
 
 
 spacify.needs_autoescape = True
@@ -156,6 +148,36 @@ def dur(ms):
     """A duration in ms as '273 ms' or '5.09 s'."""
     from silk.utils.fmt import fmt_ms
     return fmt_ms(ms)
+
+
+@register.filter
+def sql_type(sql):
+    from silk.utils.sql_patterns import sql_type
+    return sql_type(sql)
+
+
+@register.filter
+def brief_sql(sql):
+    from silk.utils.sql_patterns import brief_sql
+    return brief_sql(sql)
+
+
+@register.filter
+def sql_table(sql):
+    from silk.utils.sql_patterns import sql_table
+    return sql_table(sql)
+
+
+@register.filter
+def tick(ms):
+    """An axis label without padding zeros: '0', '2.5 ms', '10 s'."""
+    return '%g s' % (ms / 1000) if ms >= 1000 else '%g ms' % ms if ms else '0'
+
+
+@register.filter
+def flame_height(rows):
+    """Pixel offset of row `rows` in the flame graph and the timeline: 22 px per row."""
+    return int(rows) * 22
 
 
 @register.filter

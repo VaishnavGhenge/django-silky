@@ -159,7 +159,7 @@ Every SQL query is captured with its execution time and a stack trace, so you ca
 - **SQL** groups every recorded query by shape (values replaced), with calls, requests, total, average and p95 time, DB time per table, and the requests that run each pattern.
 - **Hotspots** ranks the lines of your application code by the database time they cause, and flags lines that run queries inside a loop.
 
-Source locations link to your editor (VS Code, Cursor, PyCharm or Sublime Text), with a path mapping for code that runs in Docker or a VM.
+Source locations link to your editor (VS Code, Cursor, Zed, Windsurf, PyCharm or Sublime Text). In local development Silk finds the installed ones and picks one; otherwise the first click asks. The arrow on the button switches editor. There is a path mapping for code that runs in Docker or a VM.
 
 ### Compare
 

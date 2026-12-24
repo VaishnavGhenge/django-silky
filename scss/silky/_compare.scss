@@ -74,11 +74,6 @@
   .cmp-page .cmptable th { padding: 9px 8px; }
   .cmp-page .cmptable th:not(:first-child), .cmp-page .cmptable td:not(:first-child) { width: 20%; }
   .cmp-page .cmptable th:last-child, .cmp-page .cmptable td:last-child { width: 34%; }
-
-  .cmp-page .cmplist tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
-  .cmp-page .cmplist td { display: block; font-size: 12px; }
-  .cmp-page .cmplist td:first-child { flex: 0 0 100%; min-width: 0; font-size: inherit; }
-  .cmp-page .cmplist td[data-label]::before { content: attr(data-label); margin-right: 5px; font: 400 12px var(--sans); color: var(--muted); }
 }
 
 .c-100 { width: 100px; } .c-110 { width: 110px; } .c-130 { width: 130px; } .c-160 { width: 160px; }

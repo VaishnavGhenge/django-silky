@@ -64,7 +64,7 @@ class TestPanelView(TestCase):
         resp = self.client.get(reverse('silk:request_detail', args=[req.pk]), HTTP_HX_REQUEST='true')
         self.assertContains(resp, 'data-sql-pane="timeline"')
         self.assertContains(resp, 'data-sql-pane="grouped"')
-        self.assertContains(resp, '<span class="flag">N+1</span>')
+        self.assertContains(resp, '<span class="look__hint">N+1: ')
 
     def test_sql_page_shows_offsets_and_hides_impossible_ones(self):
         req = RequestMinFactory(start_time=timezone.now(), time_taken=200, num_sql_queries=2)

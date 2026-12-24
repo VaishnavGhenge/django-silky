@@ -51,6 +51,7 @@
                 <path class="chart__p95" d="{{ latency.p95 }}"/>
                 <path class="chart__p50" d="{{ latency.p50 }}"/>
             </svg>
+            <div class="chart__slots">{% for p in latency.points %}<span style="left:{{ p.x|floatformat:'2u' }}%;width:{{ latency.slot|floatformat:'2u' }}%" data-tip="p95 {{ p.p95|dur }}" data-tip-name="p50 {{ p.p50|dur }}" data-tip-more="{{ p.first|date:'M j, H:i' }}, {{ p.n }} request{{ p.n|pluralize }}"><i style="top:{{ p.y95|floatformat:'1u' }}%"></i><i style="top:{{ p.y50|floatformat:'1u' }}%"></i></span>{% endfor %}</div>
         </div>
         <div class="legend"><span class="lg lg--p95">p95</span><span class="lg lg--p50">p50</span><span class="muted">oldest → newest, {{ latency.requests|num }} requests in {{ latency.buckets }} buckets</span></div>
         {% else %}<p class="muted">Not enough requests to plot.</p>{% endif %}
@@ -73,7 +74,7 @@
             <td class="num mono">{{ e.avg_q|floatformat:"1" }}</td>
             <td class="num mono{% if e.err >= 5 %} is-bad{% endif %}">{% if e.err %}{{ e.err|floatformat:"0" }}%{% else %}0{% endif %}</td>
             <td class="num"><div class="share"><span class="share__bar"><i style="width:{{ e.share|floatformat:'1u' }}%"></i></span><span class="mono">{{ e.share|floatformat:"1" }}%</span></div></td>
-            <td>{% if e.spark %}<svg class="mini" viewBox="0 0 60 18" preserveAspectRatio="none" aria-hidden="true"><path d="{{ e.spark }}"/></svg>{% endif %}</td>
+            <td>{% if e.spark %}<svg class="mini" data-tip="max {{ e.trend_max|dur }}" data-tip-name="latest {{ e.trend_last|dur }}" data-tip-more="last {{ e.trend_n }} requests" viewBox="0 0 60 18" preserveAspectRatio="none" aria-hidden="true"><path d="{{ e.spark }}"/></svg>{% endif %}</td>
         </tr>
         {% endfor %}
         </tbody>

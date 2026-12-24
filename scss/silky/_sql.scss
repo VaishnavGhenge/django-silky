@@ -22,7 +22,7 @@ button.th-sort { background: none; border: 0; padding: 0; cursor: pointer; font:
 .d-top { display: flex; align-items: center; gap: 10px; }
 .d-title { font-size: 14px; word-break: break-all; }
 .d-table { font: 600 14px var(--mono); }
-.d-meta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.d-meta { color: var(--muted); font-size: 13px; margin-top: 4px; code { margin-left: 10px; font-size: 12.5px; } }
 .d-close {
   margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; flex: none; border-radius: 6px;
   border: 1px solid var(--border); background: none; color: var(--muted) !important; cursor: pointer;
@@ -44,19 +44,13 @@ button.th-sort { background: none; border: 0; padding: 0; cursor: pointer; font:
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; }
 .card__title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
 .card__title .muted { font-weight: 400; }
-.tcard { margin-bottom: 14px; }
-.tbars { display: flex; flex-direction: column; gap: 2px; }
-.tbar {
-  display: grid; grid-template-columns: 170px minmax(0, 1fr) 80px 44px; gap: 12px; align-items: center; width: 100%;
-  padding: 5px 8px; border: 0; border-radius: 6px; background: none; cursor: pointer; text-align: left; font-size: 12px; color: var(--text);
-}
-.tbar:hover { background: var(--row-hover); }
-.tbar.is-on { background: var(--row-active); }
-.tbar code { font: 600 12px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tbar__track { height: 10px; border-radius: 999px; background: var(--track); overflow: hidden; }
-.tbar__track i { display: block; height: 100%; border-radius: 999px; background: var(--brand); }
-.tbar__ms { font: 600 12px var(--mono); text-align: right; }
-.tbar__pct { font: 12px var(--mono); color: var(--muted); text-align: right; }
+.menu__list.tmenu { width: 440px; }
+.menu__list.tmenu button { display: grid; grid-template-columns: minmax(0, 1fr) 90px 42px; gap: 12px; }
+.tmenu code { font: 500 12px var(--mono); overflow: hidden; text-overflow: ellipsis; }
+.tmenu__track { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.tmenu__track i { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: var(--bar-sql); }
+.tmenu__pct { font: 12px var(--mono); color: var(--muted); text-align: right; }
+.tmenu__key { grid-column: 2 / -1; font-size: 12px; font-weight: 400; color: var(--muted); }
 
 .hist { display: flex; align-items: flex-end; gap: 2px; height: 56px; border-bottom: 1px solid var(--border); }
 .hist i { flex: 1; background: var(--brand); opacity: .75; border-radius: 4px 4px 1px 1px; }
@@ -85,9 +79,6 @@ a.group:hover { background: var(--row-hover); text-decoration: none; }
 .group__n { font: 600 13px var(--mono); }
 .group__n.is-hot { color: var(--warn); }
 
-.hot__loc { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; color: var(--link) !important; }
-.loc { font: 500 13px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hot__code { display: block; font: 12px/1.4 var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 .reqs tbody tr.is-open { background: var(--row-active); box-shadow: inset 3px 0 0 var(--nav); }
 
 @media (max-width: 1100px) {
@@ -96,17 +87,24 @@ a.group:hover { background: var(--row-hover); text-decoration: none; }
   .detail { position: static; max-height: none; }
 }
 @media (max-width: 760px) {
-  .tbar { grid-template-columns: 110px minmax(0, 1fr) 64px; } .tbar__pct { display: none; }
   .page .tablewrap { overflow-x: auto; } .page .reqs--sql, .page .reqs { min-width: 0; }
 }
 // Keep the badge inside the pattern cell: the table name truncates instead.
 .pat { max-width: 100%; min-width: 0; }
+.pat__brief { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px/1.4 var(--mono); color: var(--muted); }
+.pat--line { display: flex; }
+.pat--line code { flex: 0 1 auto; }
+.has-detail .filters .sep { display: none; }
+@media (max-width: 1180px) { .filters:has(.tmenu) .sep { display: none; } }
+@media (max-width: 760px) {
+  .pat--line { flex-wrap: wrap; }
+  .pat--line .pat__brief { flex-basis: 100%; }
+  .filters:has(.tmenu) { position: relative; flex-wrap: wrap; overflow: visible; }
+  .menu:has(.tmenu) { position: static; }
+  .menu__list.tmenu { left: 16px; top: 38px; width: calc(100vw - 32px); }
+}
 .pat code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pat .flag, .pat .sqltype, .hot__loc .flag { flex: none; }
-// Directory truncates first, from its start, so the closest folder, file name and line stay visible.
-.loc { display: inline-flex; min-width: 0; max-width: 100%; }
-.loc__dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; direction: rtl; text-align: left; }
-.loc b { flex: none; font-weight: 600; }
+.pat .flag, .pat .sqltype { flex: none; }
 
 td.is-warn { color: var(--warn); }
 .search--inline { width: 260px; height: 30px; }

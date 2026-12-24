@@ -46,7 +46,14 @@ class TestFocusedPages(TestCase):
     def test_only_single_queries_that_cost_the_request_are_listed(self):
         html = self.page('request_detail', self.record(repeated=4, single=[210, 3]).pk)
         listed = re.findall(r'class="wf__ms">([^<]+)<', html)
-        self.assertEqual(listed, ['210 ms'])
+        self.assertEqual(listed, ['210 ms', '40 ms'])
+
+    def test_fixes_are_folded_under_their_query_and_repeats_show_in_the_time_bar(self):
+        html = self.page('request_detail', self.record(repeated=4, single=[160]).pk)
+        self.assertIn('<details class="look__item">', html)
+        self.assertLess(html.index('look__hint'), html.index('Likely fix'))
+        self.assertIn('<s style="width:20%"', html)
+        self.assertNotIn('Repeated SQL', self.page('request_detail', self.record(single=[160]).pk))
 
     def test_a_request_without_queries_or_time(self):
         for time_taken in (0, None, 12):
@@ -66,12 +73,12 @@ class TestFocusedPages(TestCase):
             self.assertIn(f'data-copy-from="#copy-{name}"', html)
             self.assertIn(f'<textarea id="copy-{name}" hidden>', html)
 
-    def test_summary_leads_with_what_to_fix_and_folds_the_distribution_charts(self):
+    def test_summary_leads_with_what_to_fix_and_shows_every_chart(self):
         self.record(repeated=4)
         html = self.page('summary')
         self.assertLess(html.index('Fix these first'), html.index('Latency over time'))
         self.assertLess(html.index('<th>Endpoint</th>'), html.index('Where the time goes'))
-        self.assertEqual(html.count('data-chart-closed'), 2)
+        self.assertNotIn('is-collapsed', html)
 
     def test_profiling_opens_on_the_tab_that_has_data(self):
         self.record(pyprofile='1 function calls in 0.001 seconds')

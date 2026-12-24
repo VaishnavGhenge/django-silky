@@ -1,5 +1,5 @@
 {% load silk_filters %}
-{# Where the time went, what to fix, then single slow queries. Shared by the full page and the side panel. #}
+{# Where the time went, then what to look at, slowest first; the fix for a repeated query is folded under it. Shared by the full page and the side panel. #}
     {% with ins=insights %}
     {% url 'silk:request_sql' request_id=silk_request.pk as sql_tab %}
     <section class="rd-overview" aria-label="Overview">
@@ -12,35 +12,44 @@
                 <span class="muted" title="Median of {{ ins.usual.n }} requests to {{ ins.usual.endpoint }}">usually {{ ins.usual.ms|dur }} and {{ ins.usual.queries|floatformat:"0" }} quer{{ ins.usual.queries|pluralize:"y,ies" }}</span>
                 {% endif %}
             </div>
-            {% include 'silk/inclusion/time_split.html' with total=silk_request.time_taken sql_ms=ins.db_ms other_ms=ins.other_ms sql_pct=ins.sql_pct queries=silk_request.num_sql_queries repeated=ins.repeat_queries %}
+            {% include 'silk/inclusion/time_split.html' with total=silk_request.time_taken sql_ms=ins.db_ms other_ms=ins.other_ms sql_pct=ins.sql_pct queries=silk_request.num_sql_queries repeated=ins.repeat_queries repeat_ms=ins.repeat_ms repeat_share=ins.repeat_share %}
         </div>
 
-        {% if ins.repeated %}{% with g=ins.repeated.0 %}
-        <div class="fix">
-            <div class="fix__head"><span class="flag">{% if g.kind == 'dup' %}Duplicate query{% else %}N+1{% endif %}</span><b>Likely fix</b>
-                <span class="muted">{{ g.count }} queries, {{ g.total_ms|dur }}</span>
-                {% if g.frame %}<a class="fix__loc" data-editor-file="{{ g.frame.file }}" data-editor-line="{{ g.frame.line }}" href="vscode://file{{ g.frame.file }}:{{ g.frame.line }}" title="Open in editor"><svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-code"></use></svg>{{ g.frame.file|app_path }}:{{ g.frame.line }}</a>{% endif %}
-            </div>
-            {% if g.frame.code %}<code class="fix__line">{{ g.frame.code }}</code>{% endif %}
-            {% include 'silk/inclusion/frame_via.html' with via=g.frame.via %}
-            <p>{{ g.fix.text }}</p>
-            <div class="fix__code"><pre id="copy-fix">{{ g.fix.code }}</pre>
-                <button class="btn btn--sm" type="button" data-copy-from="#copy-fix" data-copy-label="Fix copied"><svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-copy"></use></svg>Copy</button></div>
-            {% if ins.repeated|length > 1 %}<p class="fix__more"><a href="{{ sql_tab }}">{{ ins.repeated|length|add:"-1" }} more repeated pattern{{ ins.repeated|length|add:"-1"|pluralize }}</a></p>{% endif %}
-        </div>
-        {% endwith %}{% endif %}
-
-        {% if ins.slow_single %}
-        <h2 class="h3 h3--row">Slow single quer{{ ins.slow_single|length|pluralize:"y,ies" }} <span class="muted small">bar = share of the request</span></h2>
-        <div class="wf">
-            {% for item in ins.slow_single %}
-            <a class="wf__row" href="{% url 'silk:request_sql_detail' request_id=silk_request.pk sql_id=item.query.pk %}">
-                <span class="wf__sql">{{ item.query.display_query|truncatechars:160 }}</span>
-                <span class="wf__track"><i style="width:{{ item.pct|floatformat:'0u' }}%"></i></span>
-                <span class="wf__ms">{{ item.query.time_taken|dur }}</span>
+        {% if look.rows %}
+        <h2 class="h3 h3--row">What to look at <span class="muted small look-key">bar = share of the request</span></h2>
+        <div class="wf look">
+            {% for g in look.rows %}{% if g.type == 'repeat' %}
+            <details class="look__item">
+                <summary class="wf__row is-repeat">
+                    <span class="look__what"><span class="wf__sql"><b class="look__n">{{ g.count }}×</b> {% if g.frame.code %}{{ g.frame.code }}{% else %}{{ g.query.query|sql_type }} {{ g.query.query|sql_table }}{% endif %}</span>
+                    <span class="look__hint">{% if g.kind == 'dup' %}Duplicate{% else %}N+1{% endif %}: {{ g.fix.short }}</span></span>
+                    <span class="wf__track" aria-hidden="true"><i style="width:{{ g.pct|floatformat:'0u' }}%"></i></span>
+                    <span class="wf__ms">{{ g.total_ms|dur }}</span>
+                </summary>
+                <div class="look__fix">
+                    {% if g.frame %}<a class="fix__loc" data-editor-file="{{ g.frame.file }}" data-editor-line="{{ g.frame.line }}" href="vscode://file{{ g.frame.file }}:{{ g.frame.line }}" title="Open in editor"><svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-code"></use></svg>{{ g.frame.file|app_path }}:{{ g.frame.line }}</a>{% endif %}
+                    {% include 'silk/inclusion/frame_via.html' with via=g.frame.via %}
+                    <p><b>Likely fix:</b> {{ g.fix.text }}</p>
+                    <div class="fix__code"><pre id="copy-fix-{{ forloop.counter }}">{{ g.fix.code }}</pre>
+                        <button class="btn btn--sm" type="button" data-copy-from="#copy-fix-{{ forloop.counter }}" data-copy-label="Fix copied"><svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-copy"></use></svg>Copy</button></div>
+                </div>
+            </details>
+            {% elif g.type == 'block' %}
+            <a class="wf__row" href="{% if g.runs > 1 %}{% url 'silk:request_profiling' request_id=silk_request.pk %}{% else %}{% url 'silk:request_profile_detail' request_id=silk_request.pk profile_id=g.id %}{% endif %}">
+                <span class="look__what"><span class="wf__sql">{% if g.runs > 1 %}<b>{{ g.runs }}×</b> {% endif %}{{ g.name|default:g.func_name|default:"anonymous block" }}</span>
+                <span class="look__hint">Code block{% if g.sql_share >= 1 %}, {{ g.sql_share|floatformat:"0" }}% in SQL{% endif %}{% if g.raised %}, raised an error{% endif %}</span></span>
+                <span class="wf__track" aria-hidden="true"><i class="look__block" style="width:{{ g.pct|floatformat:'0u' }}%;--sql:{{ g.sql_share|floatformat:'0u' }}%"></i></span>
+                <span class="wf__ms">{{ g.ms|dur }}</span>
             </a>
-            {% endfor %}
+            {% else %}
+            <a class="wf__row" href="{% url 'silk:request_sql_detail' request_id=silk_request.pk sql_id=g.query.pk %}" title="{{ g.query.display_query|truncatechars:300 }}">
+                <span class="wf__sql"><span class="wf__kw t-{{ g.query.query|sql_type }}">{{ g.query.query|sql_type }}</span> <b>{{ g.query.query|sql_table }}</b></span>
+                <span class="wf__track" aria-hidden="true"><i style="width:{{ g.pct|floatformat:'0u' }}%"></i></span>
+                <span class="wf__ms">{{ g.query.time_taken|dur }}</span>
+            </a>
+            {% endif %}{% endfor %}
         </div>
+        {% if look.more_repeated %}<p class="look__more"><a href="{{ sql_tab }}">{{ look.more_repeated }} more repeated pattern{{ look.more_repeated|pluralize }}</a></p>{% endif %}
         {% endif %}
     </section>
     {% endwith %}

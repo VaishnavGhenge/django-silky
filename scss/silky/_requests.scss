@@ -35,10 +35,21 @@
   .reqs .timebar { width: 90px; }
   .reqs td:nth-child(5) .qcell { justify-content: flex-start; }
   .reqs td:nth-child(5) .qcell::after { content: "queries"; font: 400 12px var(--sans); color: var(--muted); }
+
+  // Other tables: the name on its own line, then each value after its label.
+  .reqs.rowcards tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+  .reqs.rowcards td { display: block; font-size: 12px; }
+  .reqs.rowcards td:first-child { flex: 0 0 100%; min-width: 0; font-size: inherit; }
+  .reqs.rowcards td + td { order: 2; }
+  .reqs.rowcards td:has(.timebar) { order: 1; flex: 0 0 100%; }
+  .reqs.rowcards .timecell:has(.timebar) { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+  .reqs.rowcards .timebar { flex: 1; width: auto; margin: 0; justify-content: flex-start; }
+  .reqs.rowcards .timebar i { margin-left: 0; }
+  .reqs.rowcards td[data-label]::before { content: attr(data-label); margin-right: 5px; font: 400 12px var(--sans); color: var(--muted); }
 }
 
 // ── Side panel ───────────────────────────────────────────────────
-#req-split.has-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (min-width: 1101px) { #req-split.has-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 // With the panel open the list is about half as wide; narrower fixed columns keep the path readable.
 #req-split.has-detail .c-method { width: 62px; }
 #req-split.has-detail .c-status { width: 58px; }
@@ -52,6 +63,7 @@
 .rp-head { position: sticky; top: 0; z-index: 4; padding: 16px 16px 0; background: var(--surface); border-bottom: 1px solid var(--border); }
 .rp-head .rd-head { max-width: none; margin: 0; padding: 0; border: 0; }
 .rd-top__end { order: 99; margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.rd-top__end .d-close { width: 26px; height: 26px; border-radius: 7px; }
 .rp-tabs { display: flex; gap: 4px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; }
 .rp-tab {
   padding: 10px 12px; border: 0; background: none; cursor: pointer; font: 600 13px var(--sans); white-space: nowrap;

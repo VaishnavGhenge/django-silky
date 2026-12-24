@@ -72,23 +72,43 @@
   };
 
   // ── Open-in-editor links: <a data-editor-file="/path" data-editor-line="12"> ──
-  // The editor (and an optional container-to-local path mapping) are per-browser preferences.
-  var EDITORS = {
-    vscode: function (f, l) { return 'vscode://file' + encodeURI(f) + ':' + l; },
-    cursor: function (f, l) { return 'cursor://file' + encodeURI(f) + ':' + l; },
-    pycharm: function (f, l) { return 'pycharm://open?file=' + encodeURIComponent(f) + '&line=' + l; },
-    sublime: function (f, l) { return 'subl://open?url=file://' + encodeURIComponent(f) + '&line=' + l; }
+  // The editor and an optional container-to-local path mapping are per-browser preferences.
+  // The server lists the editors it knows, and marks those installed when it runs on this computer.
+  var EDITORS = JSON.parse((document.getElementById('silky-editors') || {}).textContent || '[]');
+  function editorNamed(key) { return EDITORS.filter(function (e) { return e.key === key; })[0]; }
+  // The saved choice, or the first installed editor; '' when the reader has to pick.
+  silky.editor = function () {
+    var installed = EDITORS.filter(function (e) { return e.installed; })[0];
+    return read('silky-editor', '') || (installed ? installed.key : '');
   };
-  silky.editorHref = function (file, line) {
+  silky.setEditor = function (key) {
+    write('silky-editor', key);
+    silky.linkEditors();
+    document.dispatchEvent(new CustomEvent('silky:editor'));
+  };
+  function localPath(file) {
     var from = read('silky-path-from', ''), to = read('silky-path-to', '');
-    if (from && file.indexOf(from) === 0) file = to + file.slice(from.length);
-    var editor = EDITORS[read('silky-editor', 'vscode')];
-    return editor ? editor(file, line) : null;
+    return from && file.indexOf(from) === 0 ? to + file.slice(from.length) : file;
+  }
+  silky.editorHref = function (file, line) {
+    var editor = editorNamed(silky.editor());
+    if (!editor) return null;
+    file = localPath(file);
+    return editor.url.replace(/\{(\w+)\}/g, function (_, key) {
+      return { path: encodeURI(file), file: encodeURIComponent(file), line: line }[key];
+    });
   };
   silky.linkEditors = function (scope) {
+    var editor = editorNamed(silky.editor());
     (scope || document).querySelectorAll('[data-editor-file]').forEach(function (a) {
       var href = silky.editorHref(a.dataset.editorFile, a.dataset.editorLine || 1);
-      if (href) a.setAttribute('href', href); else a.removeAttribute('href');
+      var off = silky.editor() === 'none';
+      if (off) a.removeAttribute('href'); else a.setAttribute('href', href || '#');
+      if (!a.classList.contains('btn')) return;
+      a.closest('.splitbtn').hidden = off;
+      var name = a.querySelector('[data-editor-name]');
+      if (editor && name) name.textContent = editor.name;
+      if (editor) a.querySelector('use').setAttribute('href', '#i-editor-' + editor.key);
     });
   };
   document.addEventListener('DOMContentLoaded', function () { silky.linkEditors(); });
@@ -99,8 +119,8 @@
     document.querySelectorAll('.menu__list:not([hidden])').forEach(function (list) {
       if (list === except) return;
       list.hidden = true;
-      var btn = list.parentNode.querySelector('[data-menu-toggle]');
-      if (btn) btn.setAttribute('aria-expanded', 'false');
+      var btn = list.returnTo || list.parentNode.querySelector('[data-menu-toggle]');
+      if (btn && btn.hasAttribute('aria-expanded')) btn.setAttribute('aria-expanded', 'false');
     });
   }
   document.addEventListener('click', function (e) {
@@ -117,7 +137,6 @@
       return;
     }
     // Chart cards: <div class="chartcard" data-chart="id"> … <button data-chart-toggle>. Remembered per chart.
-    // data-chart-closed starts it folded.
     var chartBtn = e.target.closest('[data-chart-toggle]');
     if (chartBtn) {
       // A toggle outside its chart names it with data-chart-for.
@@ -149,6 +168,13 @@
       }
       return;
     }
+    var pick = e.target.closest('[data-editor-pick]');
+    if (pick) {
+      var wasOpen = pick.getAttribute('aria-expanded') === 'true';
+      closeMenus();
+      if (!wasOpen) pickEditor(pick.previousElementSibling);
+      return;
+    }
     if (!e.target.closest('.menu__list') || e.target.closest('a, button')) closeMenus();
   });
   // Searchable menus: <input data-menu-filter> hides items that don't match; items marked data-keep always show.
@@ -161,6 +187,70 @@
   document.addEventListener('input', function (e) {
     if (e.target.matches && e.target.matches('[data-menu-filter]')) filterMenu(e.target);
   });
+  // ── Choosing an editor: opens under a source link that has no editor yet, or whose editor did not open ──
+  var OPEN_WAIT = 1500;
+  function item(tag, text, attrs) {
+    var el = document.createElement(tag);
+    el.textContent = text;
+    Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+    return el;
+  }
+  function pickEditor(link, failed) {
+    var old = document.getElementById('openwith');
+    if (old) old.remove();
+    var wrap = item('div', '', { id: 'openwith' }), list = item('div', '', { 'class': 'menu__list openwith', role: 'menu', 'aria-label': 'Open in' });
+    var head = item('p', failed ? failed.name + ' did not open' : 'Open in', { 'class': 'openwith__head' });
+    if (failed) head.appendChild(item('small', 'It may not be installed, or the browser blocked the link.', {}));
+    list.appendChild(head);
+    EDITORS.forEach(function (e) {
+      var b = item('button', e.name, { type: 'button', role: 'menuitemradio', 'aria-checked': String(e.key === silky.editor()) });
+      b.insertAdjacentHTML('afterbegin', '<svg class="silk-icon" aria-hidden="true"><use href="#i-editor-' + e.key + '"></use></svg>');
+      if (e.installed) b.appendChild(item('small', 'Installed', {}));
+      b.addEventListener('click', function () { silky.setEditor(e.key); openInEditor(link); });
+      list.appendChild(b);
+    });
+    var copy = item('button', 'Copy path', { type: 'button', role: 'menuitem', 'class': 'openwith__more' });
+    copy.addEventListener('click', function () { silky.copy(localPath(link.dataset.editorFile) + ':' + (link.dataset.editorLine || 1), 'Path copied'); });
+    list.appendChild(copy);
+    var nav = JSON.parse(document.getElementById('silky-nav').textContent);
+    list.appendChild(item('a', 'Editor and path settings', { href: nav[','] + '#sec-editor', role: 'menuitem' }));
+    wrap.appendChild(list);
+    document.body.appendChild(wrap);
+    var at = link.getBoundingClientRect(), h = list.offsetHeight;
+    list.style.left = Math.max(8, Math.min(at.left, root.clientWidth - list.offsetWidth - 8)) + 'px';
+    list.style.top = Math.max(8, at.bottom + 6 + h > window.innerHeight ? at.top - h - 6 : at.bottom + 6) + 'px';
+    list.returnTo = link.nextElementSibling && link.nextElementSibling.matches('[data-editor-pick]') ? link.nextElementSibling : link;
+    if (list.returnTo !== link) list.returnTo.setAttribute('aria-expanded', 'true');
+    (list.querySelector('[aria-checked="true"]') || list.querySelector('button')).focus({ preventScroll: true });
+  }
+  // A page is not told whether an editor link worked. The window losing focus, to the editor
+  // or to the browser's own question, is the only sign.
+  var openTimer;
+  function watchOpen(link) {
+    var editor = editorNamed(silky.editor()), left = false;
+    function onLeave() { left = true; }
+    window.addEventListener('blur', onLeave);
+    document.addEventListener('visibilitychange', onLeave);
+    silky.toast('Opening in ' + editor.name);
+    clearTimeout(openTimer);
+    openTimer = setTimeout(function () {
+      window.removeEventListener('blur', onLeave);
+      document.removeEventListener('visibilitychange', onLeave);
+      if (!left && document.hasFocus() && link.isConnected) pickEditor(link, editor);
+    }, OPEN_WAIT);
+  }
+  function openInEditor(link) {
+    watchOpen(link);
+    window.location.href = silky.editorHref(link.dataset.editorFile, link.dataset.editorLine || 1);
+  }
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest('[data-editor-file]');
+    if (!link || silky.editor() === 'none') return;
+    if (editorNamed(silky.editor())) { watchOpen(link); return; }
+    e.preventDefault();
+    pickEditor(link);
+  });
+  window.addEventListener('scroll', function () { if (document.querySelector('.openwith:not([hidden])')) closeMenus(); }, { passive: true });
   // Forms marked data-autosubmit submit as soon as a field changes.
   document.addEventListener('change', function (e) {
     var form = e.target.closest && e.target.closest('form[data-autosubmit]');
@@ -178,7 +268,7 @@
     var items = Array.prototype.slice.call(list.querySelectorAll('a:not([hidden]), button:not([hidden])')), i = items.indexOf(document.activeElement);
     if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-    else if (e.key === 'Escape') { closeMenus(); var b = list.parentNode.querySelector('[data-menu-toggle]'); if (b) b.focus(); }
+    else if (e.key === 'Escape') { closeMenus(); var b = list.returnTo || list.parentNode.querySelector('[data-menu-toggle]'); if (b) b.focus(); }
   });
 
   document.addEventListener('click', function (e) {
@@ -211,7 +301,7 @@
   silky.applyChartPrefs = function (scope) {
     var hidden = JSON.parse(read('silky-hidden-charts', '{}')), all = read('silky-charts', 'shown') === 'hidden';
     (scope || document).querySelectorAll('[data-chart]').forEach(function (card) {
-      var hide = card.dataset.chart in hidden ? hidden[card.dataset.chart] : all || 'chartClosed' in card.dataset;
+      var hide = card.dataset.chart in hidden ? hidden[card.dataset.chart] : all;
       card.classList.toggle('is-collapsed', hide);
       var btn = card.querySelector('[data-chart-toggle]');
       if (btn) btn.textContent = hide ? 'Show' : 'Hide';

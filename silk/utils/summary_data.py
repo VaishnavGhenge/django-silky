@@ -74,11 +74,12 @@ def latency_chart(rows):
     if len(ordered) < 4:
         return None
     size = math.ceil(len(ordered) / LINE_BUCKETS)
-    p50, p95 = [], []
+    p50, p95, chunks = [], [], []
     for i in range(0, len(ordered), size):
         chunk = sorted(r['ms'] for r in ordered[i:i + size])
         p50.append(_pct(chunk, .5))
         p95.append(_pct(chunk, .95))
+        chunks.append(ordered[i:i + size])
     top = max(p95) or 1
     w, h = 600, 200
 
@@ -88,10 +89,13 @@ def latency_chart(rows):
     def path(vals):
         step = w / max(1, len(vals) - 1)
         return ' '.join(f"{'L' if i else 'M'}{i * step:.1f} {y(v):.1f}" for i, v in enumerate(vals))
+    n = len(p95)
+    points = [{'p50': a, 'p95': b, 'n': len(c), 'first': c[0]['t'], 'last': c[-1]['t'], 'x': i / max(1, n - 1) * 100,
+               'y50': y(a) / h * 100, 'y95': y(b) / h * 100} for i, (a, b, c) in enumerate(zip(p50, p95, chunks))]
     ticks = [{'label': v, 'pct': y(v) / h * 100} for v in (top, top * .75, top * .5, top * .25, 0)]
     return {'p50': path(p50), 'p95': path(p95), 'area': path(p95) + f' L{w} {h} L0 {h} Z',
             'ticks': ticks, 'grid': [round(y(top * f), 1) for f in (1, .75, .5, .25, 0)],
-            'requests': len(ordered), 'buckets': len(p50)}
+            'requests': len(ordered), 'buckets': n, 'points': points, 'slot': 100 / max(1, n - 1)}
 
 
 def endpoints(rows):
@@ -112,7 +116,7 @@ def endpoints(rows):
             'avg_q': sum(r['q'] for r in rs) / n,
             'err': sum(1 for r in rs if r['sc'] == 5) / n * 100,
             'n1': sum(1 for r in rs if r['n1']),
-            'impact': sum(ms), 'share': sum(ms) / total * 100, 'spark': spark,
+            'impact': sum(ms), 'share': sum(ms) / total * 100, 'spark': spark, 'trend_max': max(trend), 'trend_last': trend[-1], 'trend_n': len(trend),
         })
     eps.sort(key=lambda e: -e['impact'])
     return eps
@@ -191,7 +195,7 @@ def scatter(rows):
     return {
         'dots': [{'id': r['id'], 'x': r['q'] / max_q * 100, 'y': _log_pos(r['ms'], top) * 100,
                   'cls': 'is-err' if r['sc'] == 5 else 'is-n1' if r['n1'] else '',
-                  'title': f"{r['method']} {r['path']} · {fmt_ms(r['ms'])} · {r['q']} queries"} for r in pts],
+                  'ms': r['ms'], 'q': r['q'], 'name': f"{r['method']} {r['path']}"} for r in pts],
         'yticks': _log_ticks(top), 'xticks': [round(max_q * f) for f in (0, .25, .5, .75, 1)],
         'rho': rho, 'verdict': verdict, 'shown': len(pts), 'total': len(rows),
     }

@@ -8,7 +8,7 @@
             <button type="button" class="rp-tab" role="tab" data-rp-tab="sql" aria-selected="false">SQL <span class="count">{{ silk_request.num_sql_queries }}</span></button>
             <button type="button" class="rp-tab" role="tab" data-rp-tab="request" aria-selected="false">Request</button>
             <button type="button" class="rp-tab" role="tab" data-rp-tab="response" aria-selected="false">Response</button>
-            <button type="button" class="rp-tab" role="tab" data-rp-tab="profile" aria-selected="false">Profile <span class="count">{{ profiles|length }}</span></button>
+            <button type="button" class="rp-tab" role="tab" data-rp-tab="profile" aria-selected="false">Profile{% if profiles or not silk_request.pyprofile %} <span class="count">{{ profiles|length }}</span>{% endif %}</button>
         </nav>
     </div>
     <div class="rp-body">
@@ -49,17 +49,20 @@
         <div data-rp-pane="request" hidden><div class="rp-io">{% include 'silk/inclusion/request_io_request.html' with in_tab=True %}</div></div>
         <div data-rp-pane="response" hidden><div class="rp-io">{% include 'silk/inclusion/request_io_response.html' with in_tab=True %}</div></div>
         <div data-rp-pane="profile" hidden>
+            {% if silk_request.pyprofile %}
+            {% if cprofile.split %}{% include 'silk/inclusion/own_split.html' with split=cprofile.split %}{% endif %}
+            <p class="rp-cprofile"><a class="btn btn--sm" href="{% url 'silk:cprofile' request_id=silk_request.pk %}">Open cProfile</a>{% if cprofile.calls %} <span class="muted small">{{ cprofile.calls }} function calls in {{ cprofile.ms|dur }}</span>{% endif %}</p>
+            {% endif %}
             {% if profiles %}
             <div class="occ">
                 {% for p in profiles %}
-                <a class="occ__row" href="{% url 'silk:request_profile_detail' request_id=silk_request.pk profile_id=p.pk %}">
+                <a class="occ__row occ__row--ep" href="{% url 'silk:request_profile_detail' request_id=silk_request.pk profile_id=p.pk %}">
                     <span class="occ__path">{{ p.name|default:p.func_name|default:"anonymous block" }}</span>
                     <span class="occ__ms">{{ p.time_taken|dur }}</span>
                 </a>
                 {% endfor %}
             </div>
             {% endif %}
-            {% if silk_request.pyprofile %}<p class="note"><a href="{% url 'silk:cprofile' request_id=silk_request.pk %}">See the cProfile output for this request</a></p>{% endif %}
             {% if not profiles and not silk_request.pyprofile %}<div class="empty"><p class="muted">Nothing was profiled in this request. Wrap code in <code>@silk_profile()</code>, or set <code>SILKY_PYTHON_PROFILER = True</code>.</p></div>{% endif %}
         </div>
     </div>
