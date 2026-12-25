@@ -316,7 +316,8 @@ def execute_sql(self, *args, **kwargs):
             query_dict['request'] = request
         if getattr(self.query.model, '__module__', '') != 'silk.models':
             # A plan can quote the values it ran with, so it is skipped when values must not be kept.
-            if succeeded and store_params and not masked:
+            # Repeats of a query get the same plan, so only the first of each shape costs a round trip.
+            if succeeded and store_params and not masked and collector.first_of_shape((self.connection.alias, q)):
                 query_dict['analysis'] = _safe_explain_query(self.connection, q, params)
             collector.register_query(query_dict)
         else:

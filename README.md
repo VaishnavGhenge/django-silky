@@ -324,7 +324,7 @@ python manage.py silk_clear_request_log
 
 ### Query analysis
 
-Silk runs `EXPLAIN` after each recorded `SELECT` and stores the plan with the query. Writes are never explained, failed queries are not explained, and inside a transaction the `EXPLAIN` runs in a savepoint so an error cannot abort your transaction. Each plan is one extra statement per recorded query, or three inside a transaction (SAVEPOINT, EXPLAIN, RELEASE); turn it off if you don't need plans:
+Silk runs `EXPLAIN` after the first `SELECT` of each shape (the same SQL, whatever its values) in a request and stores the plan with that query; its repeats show the same plan, marked as such. Writes are never explained, failed queries are not explained, and inside a transaction the `EXPLAIN` runs in a savepoint so an error cannot abort your transaction. Each plan is one extra statement, or three inside a transaction (SAVEPOINT, EXPLAIN, RELEASE); turn it off if you don't need plans:
 
 ```python
 SILKY_EXPLAIN_QUERIES = False  # default True

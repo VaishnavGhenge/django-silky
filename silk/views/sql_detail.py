@@ -60,7 +60,7 @@ class SQLDetailView(View):
         except ValueError:
             return HttpResponseBadRequest('pos and line_num must be whole numbers')
         file_path = request.GET.get('file_path', '')
-        analysis = sql_query.analysis
+        plan_source = sql_query.plan_source()
         _, files = self._urlify(sql_query.traceback_ln_only)
         if file_path and file_path not in files:
             raise PermissionDenied
@@ -79,7 +79,7 @@ class SQLDetailView(View):
             'pos': pos,
             'line_num': line_num,
             'file_path': file_path,
-            'analysis': analysis,
+            'plan_source': plan_source,
         }
         if request_id:
             context['silk_request'] = get_object_or_404(Request, pk=request_id)

@@ -390,6 +390,20 @@ class SQLQuery(models.Model):
         """The SQL as it ran, with the stored (masked) parameters filled in as literals."""
         return display_sql(self.query, self.params)
 
+    def plan_source(self):
+        """The query whose plan describes this one: itself, else the first of the same SQL in its request, or None.
+
+        Silk explains only the first query of each shape in a request.
+        """
+        if self.analysis:
+            return self
+        if not self.pattern_hash or not self.request_id:
+            return None
+        same_shape = SQLQuery.objects.using(self._state.db).filter(request=self.request_id, pattern_hash=self.pattern_hash)
+        # Compared here: Oracle cannot filter on a LOB for equality.
+        rows = same_shape.filter(analysis__isnull=False).order_by('pk').only('pk', 'query', 'analysis')[:20]
+        return next((q for q in rows if q.query == self.query and q.analysis), None)
+
     @property
     def formatted_query(self):
         return sqlparse.format(self.display_query, reindent=True, keyword_case='upper')

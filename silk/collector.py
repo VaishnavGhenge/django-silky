@@ -72,6 +72,7 @@ class DataCollector(metaclass=Singleton):
         self.local.objects = {}
         self.local.temp_identifier = 0
         self.local.outer_stack = None
+        self.local.explained = set()
         self.stop_python_profiler()
         self.local.pythonprofiler = None
 
@@ -83,6 +84,14 @@ class DataCollector(metaclass=Singleton):
     @outer_stack.setter
     def outer_stack(self, value):
         self.local.outer_stack = value
+
+    def first_of_shape(self, shape):
+        """Whether this request asks about *shape*, any hashable, for the first time."""
+        explained = self.local.explained
+        if shape in explained:
+            return False
+        explained.add(shape)
+        return True
 
     @property
     def objects(self):
@@ -180,7 +189,8 @@ class DataCollector(metaclass=Singleton):
             sql_query = models.SQLQuery(**{k: v for k, v in query.items() if k != 'model'})
             sql_queries += [sql_query]
 
-        models.SQLQuery.objects.bulk_create(sql_queries)
+        if sql_queries:
+            models.SQLQuery.objects.bulk_create(sql_queries)
         if any(profile.get(TYP_QUERIES) for profile in self.profiles.values()):
             self._attach_models(sql_queries)
 

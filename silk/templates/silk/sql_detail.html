@@ -35,7 +35,8 @@
     </div>
 
     {% include 'silk/inclusion/code_block.html' with title='Query' id='q-sql' text=sql_query.formatted_query lang='sql' %}
-    {% if analysis %}{% include 'silk/inclusion/code_block.html' with title='Query plan' id='q-plan' text=analysis %}{% endif %}
+    {% if plan_source.pk == sql_query.pk %}{% include 'silk/inclusion/code_block.html' with title='Query plan' id='q-plan' text=plan_source.analysis %}
+    {% elif plan_source %}{% include 'silk/inclusion/code_block.html' with title='Query plan' id='q-plan' text=plan_source.analysis note='from the first query with this SQL in the request, so its values can differ' %}{% endif %}
 
     <section class="card codeblock">
         <div class="codeblock__head"><h2>Traceback</h2><span class="muted small">innermost call first</span></div>
