@@ -382,6 +382,25 @@ With this off, the UI shows the template with `%s` placeholders, no query is pas
 
 Queries recorded before the upgrade to parameter storage keep the text they were stored with, values filled in and unmasked.
 
+### How queries are stored
+
+All SQL queries of a request are stored as one compressed row, and each distinct SQL template, stack and plan is stored once and shared by every request that has it. Bodies and headers are compressed too. `request.queries` and `SQLQuery.objects` still return `SQLQuery` objects with `query`, `params`, `traceback` and the other fields, with these limits:
+
+- Queries stored this way cannot be changed one by one: `save()`, `update()` and deleting some of a request's queries raise `NotSupportedError`.
+- Filters and aggregates over all requests (`SQLQuery.objects.filter(query__contains=...)`) read every request's queries in Python. Filter by request when you can.
+- `annotate()`, `union()` and regex filters on them raise `NotSupportedError`. Work on the list instead.
+- Lookups that start from another model, such as `Request.objects.filter(queries__time_taken__gt=100)`, and raw SQL on `silk_sqlquery` do not see them.
+
+Clearing Silk's data on the settings page or with `silk_clear_request_log` deletes the shared texts too. A server process checks at least once a minute that the texts it uses are still there and stores the missing ones again. A text that is gone, for instance after a `flush` in another process, is shown as "not stored any more", never as another query's text.
+
+A request in which a `silk_profile` block ran queries still gets one row per query, because the block links to them. To do that for every request:
+
+```python
+SILKY_COMPACT_QUERIES = False  # default True
+```
+
+Requests recorded before the upgrade stay as they are and show up next to new ones. To go back to an earlier version, run `python manage.py migrate silk 0012` first: it writes the compact data out as ordinary rows, which needs as much space as before.
+
 ### Custom profiler storage
 
 ```python

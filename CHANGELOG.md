@@ -7,8 +7,11 @@
 
 ## Unreleased
 
+Run `migrate silk`: `0013_querypack_sharedtext` adds two empty tables and does not touch existing rows.
+
 ### Improvements
 
+- **Recorded requests take far less space.** A request's SQL queries are stored as one compressed row, and each distinct SQL template, stack and plan once, instead of a row with a full stack for every query. Bodies and headers are compressed, and a JSON response body is stored once instead of twice. A request with 241 queries went from 1,450 KB to about 3 KB on SQLite. Old requests stay readable next to new ones, and `migrate silk 0012` writes everything back as ordinary rows. Set `SILKY_COMPACT_QUERIES = False` to keep one row per query. See "How queries are stored" in the README for what this changes for code that reads `SQLQuery` itself.
 - **Recording queries costs much less.** Silk formatted the whole stack, masked the parameters and compiled the SQL a second time for every query. Each distinct stack and SQL text is now processed once per process, and the SQL is compiled once. The caches hold up to about 20 MB per process.
 - **Each query shape is explained once per request.** An N+1 of 200 queries ran 200 extra `EXPLAIN`s. The page of a repeated query shows the plan of the first one, with a note that its values can differ, and `manage.py silk query` adds `plan_from_query_id`.
 - **Recordings are saved after the response is sent.** Recording took 6 to 8 statements for a request without queries, before the client got its answer. It now takes 2 or 3 `INSERT`s once the response is out, and nothing is read back. The request row is no longer there while the view runs, and `SILKY_INTERCEPT_STATUS_CODES` no longer writes and deletes rows for requests it discards.

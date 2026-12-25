@@ -235,7 +235,7 @@ class TestBlankCodeLocation(TestCase):
         with mock.patch.object(connection.features, 'interprets_empty_strings_as_nulls', True), \
                 CaptureQueriesContext(connection) as ctx:
             sql_patterns.looping_locations(3)
-        (sql,) = [_sql(q) for q in ctx.captured_queries]
+        (sql,) = [_sql(q) for q in ctx.captured_queries if 'silk_sqlquery' in _sql(q)]
         self.assertNotIn("<> ''", sql)
         self.assertIn('"code_location" IS NULL', sql)
 

@@ -1,8 +1,16 @@
 from django.conf import settings
 from django.db import connections
 
+from silk.packing import forget_texts
+
 
 def delete_model(model):
+    from silk.models import QueryPack, SharedText, SQLQuery
+    if model is SQLQuery:
+        # What a query consists of is spread over three tables. Other processes notice within packing.KNOWN seconds.
+        delete_model(QueryPack)
+        delete_model(SharedText)
+        forget_texts()
     engine = settings.DATABASES[model.objects.db]['ENGINE']
     table = model._meta.db_table
     if 'mysql' in engine or 'postgresql' in engine:
@@ -22,7 +30,7 @@ def delete_model(model):
     # oracle doesn't provide good support for disabling foreign key checks
     while True:
         items_to_delete = list(
-            model.objects.values_list('pk', flat=True).all()[:800])
+            model._base_manager.values_list('pk', flat=True).all()[:800])
         if not items_to_delete:
             break
-        model.objects.filter(pk__in=items_to_delete).delete()
+        model._base_manager.filter(pk__in=items_to_delete).delete()

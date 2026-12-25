@@ -9,6 +9,7 @@ from silk.utils import aggregate_cache
 from silk.utils.aggregation import n_plus_one_q
 from silk.utils.insights import MIN_REQUESTS_FOR_USUAL, SLOWER_FACTOR, SLOWER_MIN_MS
 from silk.utils.prefs import N1_MIN
+from silk.utils.sql_patterns import location_count
 
 SCAN_MAX = 20000     # newest requests read to find the slower-than-usual ones
 WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE']
@@ -42,7 +43,7 @@ def _nav_counts(slow_ms, n1_min):
     return {
         'requests': Request.objects.count(),
         'sql': SQLQuery.objects.count(),
-        'hotspots': SQLQuery.objects.exclude(code_location='').values('code_location').distinct().count(),
+        'hotspots': location_count(),
         'profiling': Profile.objects.count(),
         'slow': Request.objects.filter(time_taken__gte=slow_ms).count(),
         'errors': Request.objects.filter(response__status_code__gte=500).count(),

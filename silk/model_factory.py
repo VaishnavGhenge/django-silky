@@ -13,10 +13,10 @@ from django.core.exceptions import RequestDataTooBig
 from django.urls import Resolver404, resolve
 
 from silk import models
+from silk.codec import PRETTY, Twin
 from silk.collector import DataCollector
 from silk.config import SilkyConfig
-from silk.utils.masking import MASK
-from silk.utils.masking import _as_regex
+from silk.utils.masking import MASK, _as_regex
 from silk.utils.masking import sensitive_key_pattern as _sensitive_key_pattern
 
 Logger = logging.getLogger('silk.model_factory')
@@ -425,7 +425,11 @@ class ResponseModelFactory:
         masked = masked.encode(encoding, errors='replace')
         return gzip.compress(masked) if gzipped else masked
 
-    def body(self):
+    def body(self, formatted=True):
+        """(JSON indented for reading or '', content to store).
+
+        With formatted=False a JSON body is a Twin, which formats the stored content when it is read.
+        """
         body = ''
         content_type, char_set = _parse_content_type(self.response.get('content-type', ''))
         content = getattr(self.response, 'content', '')
@@ -451,6 +455,10 @@ class ResponseModelFactory:
                         )
             if content:
                 content = self._mask_credentials(content, content_type, char_set)
+            # Content that cannot be JSON takes the parsing path, which logs a warning about it.
+            if (not formatted and content_type in content_types_json and isinstance(content, bytes)
+                    and content[:1] in (b'{', b'[')):
+                return Twin.of(PRETTY), content
             if content and content_type in content_types_parseable:
                 # TODO: Perhaps theres a way to format the JSON without parsing it?
                 try:
@@ -476,7 +484,7 @@ class ResponseModelFactory:
             'Creating response model for request model with pk %s'
             % self.request.pk
         )
-        b, content = self.body()
+        b, content = self.body(formatted=False)
         pattern = _sensitive_key_pattern()
         substitute = RequestModelFactory.CLEANSED_SUBSTITUTE
         headers = {}

@@ -73,6 +73,7 @@ class DataCollector(metaclass=Singleton):
         self.local.temp_identifier = 0
         self.local.outer_stack = None
         self.local.explained = set()
+        self.local.saved = False
         self.stop_python_profiler()
         self.local.pythonprofiler = None
         self.local.request_factory = None
@@ -174,7 +175,8 @@ class DataCollector(metaclass=Singleton):
             if self.queries:
                 self.request.num_sql_queries = len(self.queries)
                 self.request.save(update_fields=['num_sql_queries'])
-            self.recording().save_queries_and_profiles()
+            self.recording().save_queries_and_profiles(again=self.local.saved)
+            self.local.saved = True
         self._record_meta_profiling()
 
     def recording(self, response_factory=None):

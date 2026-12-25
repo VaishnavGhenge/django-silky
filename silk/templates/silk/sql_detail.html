@@ -49,6 +49,7 @@
                 {% for f in g.frames %}{% include 'silk/inclusion/traceback_frame.html' %}{% endfor %}
             </details>
             {% endif %}
+            {% empty %}<div class="tb">{{ sql_query.traceback|default:"No stack was stored." }}</div>
             {% endfor %}
         </div>
     </section>

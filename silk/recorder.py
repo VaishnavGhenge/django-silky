@@ -13,7 +13,8 @@ from collections import deque
 from django.core.signals import request_finished, request_started
 from django.db import connections, router, transaction
 
-from silk import models
+from silk import models, packing
+from silk.config import SilkyConfig
 from silk.errors import SilkInternalInconsistency
 
 Logger = logging.getLogger('silk.recorder')
@@ -44,10 +45,18 @@ class Recording:
                 response.save(using=self.using, force_insert=True)
             self.save_queries_and_profiles()
 
-    def save_queries_and_profiles(self):
+    def save_queries_and_profiles(self, again=False):
         for identifier, query in self.queries.items():
             query['identifier'] = identifier
-        self._save_profiles(self._save_rows() if self.queries else {})
+        ids = {}
+        # A profile block links to its queries, which needs a row for each.
+        if (SilkyConfig().SILKY_COMPACT_QUERIES and len(self.queries) <= packing.SLOTS
+                and not any(profile.get('queries') for profile in self.profiles)):
+            if self.queries:
+                packing.store(self.request, list(self.queries.values()), self.using, again=again)
+        elif self.queries:
+            ids = self._save_rows()
+        self._save_profiles(ids)
 
     def _save_rows(self):
         """Save a row per query. Returns {identifier: pk}."""

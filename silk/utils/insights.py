@@ -288,6 +288,7 @@ def _load_tracebacks(queries):
     if not missing:
         return
     first = next(iter(missing.values()))
+    # Only rows can have it deferred: a packed query is always complete.
     rows = type(first)._base_manager.using(first._state.db).filter(pk__in=list(missing)).values_list('pk', 'traceback')
     for pk, traceback in rows:
         missing[pk].traceback = traceback

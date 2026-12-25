@@ -10,6 +10,7 @@ from django.db.models import Count, F, Min, Q, Sum, Value, Window
 from django.db.models.functions import Coalesce, NullIf, RowNumber
 from django.utils import timezone
 
+from silk import pack_stats
 from silk.utils.fmt import fmt_ms
 from silk.utils.sql_params import display_sql
 from silk.utils.sql_patterns import sql_table, sql_type
@@ -47,10 +48,20 @@ def _samples(ids):
     return {pk: display_sql(query, params) for pk, query, params in rows}
 
 
-def _pattern_rows(qs):
-    """{pattern_hash: {'n', 'ms', 'sample'}} for the SQLQuery queryset `qs`."""
-    return {r['pattern_hash']: r for r in qs.exclude(pattern_hash='').values('pattern_hash').annotate(
+def _patterns(rows, packs):
+    """{pattern_hash: {'n', 'ms', 'sample'}} for queries stored as *rows* (SQLQuery) and *packs* (QueryPack)."""
+    out = {r['pattern_hash']: r for r in rows.exclude(pattern_hash='').values('pattern_hash').annotate(
         n=Count('id'), ms=Sum('time_taken'), sample=Min('id'))}
+    for h, t in pack_stats.totals(pack_stats.G_SQL, packs=packs).items():
+        r = out.setdefault(h, {'pattern_hash': h, 'n': 0, 'ms': 0, 'sample': t.sample})
+        r['n'] += t.calls
+        r['ms'] = (r['ms'] or 0) + t.us / 1000
+    return out
+
+
+def _range_db_ms(rng, ep):
+    return ((_range_queries(rng, ep).aggregate(ms=Sum('time_taken'))['ms'] or 0)
+            + (_range_packs(rng, ep).aggregate(total=Sum('ms'))['total'] or 0))
 
 
 def _with_sql(rows):
@@ -76,9 +87,8 @@ def siblings(silk_request):
 
 def _request_side(r, repeat_min):
     from silk.models import SQLQuery
-    queries = SQLQuery.objects.filter(request=r)
-    patterns = _pattern_rows(queries)
-    db = queries.aggregate(ms=Sum('time_taken'))['ms'] or 0
+    patterns = _patterns(SQLQuery.objects.rows().filter(request=r), r.query_packs)
+    db = r.time_spent_on_sql_queries
     return {
         'request': r, 'sib': siblings(r), 'patterns': patterns, 'db': db,
         'repeated': sum(p['n'] for p in patterns.values() if p['n'] >= repeat_min),
@@ -221,7 +231,12 @@ def _range_total(rng, ep, rows):
 
 def _range_queries(rng, ep):
     from silk.models import SQLQuery
-    return SQLQuery.objects.filter(_range_q(rng, ep, 'request__'), request__time_taken__isnull=False)
+    return SQLQuery.objects.rows().filter(_range_q(rng, ep, 'request__'), request__time_taken__isnull=False)
+
+
+def _range_packs(rng, ep):
+    from silk.models import QueryPack
+    return QueryPack.objects.filter(_range_q(rng, ep, 'request__'), request__time_taken__isnull=False)
 
 
 def _agg(rows, n1_ids, db_ms, total=0):
@@ -277,8 +292,7 @@ def compare_ranges(a, b, ep='', repeat_min=REPEAT_MIN):
     ra, rb = _rows(a, ep), _rows(b, ep)
     total_a, total_b = _range_total(a, ep, ra), _range_total(b, ep, rb)
     n1 = repeating_request_ids(repeat_min)
-    db_a = _range_queries(a, ep).aggregate(ms=Sum('time_taken'))['ms'] or 0
-    db_b = _range_queries(b, ep).aggregate(ms=Sum('time_taken'))['ms'] or 0
+    db_a, db_b = _range_db_ms(a, ep), _range_db_ms(b, ep)
     A, B = _agg(ra, n1, db_a, total_a), _agg(rb, n1, db_b, total_b)
 
     if not ra or not rb:
@@ -317,7 +331,7 @@ def compare_ranges(a, b, ep='', repeat_min=REPEAT_MIN):
                               'change': _change(sa['p95'], sb['p95']) if ea and eb else None})
         endpoints.sort(key=lambda e: -(e['d'] if e['d'] is not None else float('-inf')))
 
-    pa, pb = _pattern_rows(_range_queries(a, ep)), _pattern_rows(_range_queries(b, ep))
+    pa, pb = (_patterns(_range_queries(r, ep), _range_packs(r, ep)) for r in (a, b))
     na, nb = total_a or 1, total_b or 1
     patterns = []
     for h in set(pa) | set(pb):

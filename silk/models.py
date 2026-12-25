@@ -4,14 +4,18 @@ import json
 import logging
 import random
 import re
+import time
 from datetime import timedelta
 from uuid import uuid4
 
 import sqlparse
 from django.core.files.storage import storages
 from django.core.files.storage.handler import InvalidStorageError
-from django.db import models, router, transaction
+from django.db import NotSupportedError, models, router, transaction
 from django.db.models import (
+    BigAutoField,
+    BigIntegerField,
+    BinaryField,
     BooleanField,
     CharField,
     DateTimeField,
@@ -28,7 +32,10 @@ from django.db.models.signals import post_delete, pre_delete
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 
+from silk import packing
+from silk.codec import CompressedTextField, unpack
 from silk.config import SilkyConfig
+from silk.query_set import SQLQueryQuerySet
 from silk.utils.insights import code_location
 from silk.utils.n_plus_one import pattern_hash
 from silk.utils.profile_parser import parse_profile
@@ -37,6 +44,8 @@ from silk.utils.sql_params import display_sql
 Logger = logging.getLogger('silk.models')
 
 GARBAGE_COLLECT_MODES = ('count', 'time', 'both')
+PRUNE_EVERY = 600   # seconds between removals of unused shared texts, per process
+_next_prune = 0
 
 
 def get_silk_storage():
@@ -62,7 +71,7 @@ def _delete_files(storage, names):
 
 def _only_silk_uses_its_tables():
     """Whether deleting rows directly equals a cascade: no relations from the project, no delete signals to send."""
-    silk_models = (Request, Response, SQLQuery, Profile)
+    silk_models = (Request, Response, SQLQuery, QueryPack, Profile)
     links = Profile.queries.through
     return not any(
         signal.has_listeners(model) for signal in (pre_delete, post_delete) for model in (*silk_models, links)
@@ -106,8 +115,8 @@ class Request(models.Model):
     id = CharField(max_length=36, default=uuid4, primary_key=True)
     path = CharField(max_length=190, db_index=True)
     query_params = TextField(blank=True, default='')
-    raw_body = TextField(blank=True, default='')
-    body = TextField(blank=True, default='')
+    raw_body = CompressedTextField(blank=True, default='')
+    body = CompressedTextField(blank=True, default='')
     method = CharField(max_length=10)
     start_time = DateTimeField(default=timezone.now, db_index=True)
     view_name = CharField(
@@ -116,11 +125,11 @@ class Request(models.Model):
     )
     end_time = DateTimeField(null=True, blank=True)
     time_taken = FloatField(blank=True, null=True)  # milliseconds
-    encoded_headers = TextField(blank=True, default='')  # stores json
+    encoded_headers = CompressedTextField(blank=True, default='', kind='h')  # stores json
     meta_time = FloatField(null=True, blank=True)
     meta_num_queries = IntegerField(null=True, blank=True)
     meta_time_spent_queries = FloatField(null=True, blank=True)
-    pyprofile = TextField(blank=True, default='')
+    pyprofile = CompressedTextField(blank=True, default='')
     # Callable storage keeps migrations stable across project STORAGES settings.
     prof_file = FileField(max_length=300, blank=True, storage=get_silk_storage)
 
@@ -276,12 +285,20 @@ class Request(models.Model):
             cls._delete_directly(queryset)
         else:
             queryset.delete()
+        cls._prune_texts()
         if prof_files:
             storage = cls._meta.get_field('prof_file').storage
             transaction.on_commit(
                 lambda: _delete_files(storage, prof_files),
                 using=router.db_for_write(cls),
             )
+
+    @classmethod
+    def _prune_texts(cls):
+        global _next_prune
+        if time.monotonic() >= _next_prune:
+            _next_prune = time.monotonic() + PRUNE_EVERY
+            packing.prune_texts(router.db_for_write(SharedText))
 
     @classmethod
     def _delete_directly(cls, queryset):
@@ -295,7 +312,7 @@ class Request(models.Model):
                 for rows in (
                     links.filter(profile__request__in=part),
                     links.filter(sqlquery__request__in=part),
-                    *(model._base_manager.using(using).filter(request__in=part) for model in (Profile, SQLQuery, Response)),
+                    *(model._base_manager.using(using).filter(request__in=part) for model in (Profile, SQLQuery, QueryPack, Response)),
                     cls._base_manager.using(using).filter(pk__in=part),
                 ):
                     rows._raw_delete(using)
@@ -336,9 +353,9 @@ class Response(models.Model):
         on_delete=models.CASCADE,
     )
     status_code = IntegerField()
-    raw_body = TextField(blank=True, default='')
-    body = TextField(blank=True, default='')
-    encoded_headers = TextField(blank=True, default='')
+    raw_body = CompressedTextField(blank=True, default='', kind='b')
+    body = CompressedTextField(blank=True, default='')
+    encoded_headers = CompressedTextField(blank=True, default='', kind='h')
 
     @property
     def content_type(self):
@@ -374,7 +391,7 @@ class Response(models.Model):
 
 
 # TODO rewrite docstring
-class SQLQueryManager(models.Manager):
+class SQLQueryManager(models.Manager.from_queryset(SQLQueryQuerySet)):
     def bulk_create(self, objs, *args, **kwargs):
         """ensure that num_sql_queries remains consistent. Bulk create does not call
         the model save() method and hence we must add this logic here too"""
@@ -393,7 +410,43 @@ class SQLQueryManager(models.Manager):
             return super().bulk_create(objs, *args, **kwargs)
 
 
+class SharedText(models.Model):
+    """A SQL template, stack or plan, stored once however many queries have it."""
+    # packing.text_id() of the text.
+    id = BigIntegerField(primary_key=True)
+    # pattern_hash of a SQL template, code_location of a stack.
+    label = CharField(max_length=300, blank=True, default='')
+    data = BinaryField()
+    last_used = DateTimeField()
+
+    @property
+    def text(self):
+        return unpack(self.data).decode('utf-8', 'surrogatepass')
+
+
+class QueryPack(models.Model):
+    """All SQL queries of one request. See silk.packing for the format."""
+    id = BigAutoField(primary_key=True)
+    request = ForeignKey(Request, related_name='query_packs', db_index=False, on_delete=models.CASCADE)
+    n = IntegerField()
+    ms = FloatField()
+    # How often the most repeated query shape ran: the request is an N+1 from this count on.
+    repeats = IntegerField()
+    group_data = BinaryField()
+    query_data = BinaryField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['request'], name='silk_querypack_request')]
+
+
 class SQLQuery(models.Model):
+    """One recorded query.
+
+    A request's queries are normally stored together, as one QueryPack; the
+    manager builds the SQLQuery objects from it, so request.queries and
+    SQLQuery.objects return both kinds. Lookups from other models, such as
+    Request.objects.filter(queries__...), only see rows of this table.
+    """
     # The SQL template with %s placeholders; rows recorded before 0012 hold the SQL with values filled in.
     query = TextField()
     # JSON list of the parameters, sensitive ones masked. NULL for old rows and with SILKY_STORE_SQL_PARAMS off.
@@ -407,8 +460,8 @@ class SQLQuery(models.Model):
         Request, related_name='queries', null=True,
         blank=True, db_index=True, on_delete=models.CASCADE,
     )
-    traceback = TextField()
-    analysis = TextField(null=True, blank=True)
+    traceback = CompressedTextField()
+    analysis = CompressedTextField(null=True, blank=True)
     # Filled on save so the SQL and Hotspots pages can GROUP BY in the database
     # instead of normalising every recorded query in Python.
     # db_default keeps the columns optional for writers that do not know them,
@@ -516,12 +569,18 @@ class SQLQuery(models.Model):
                 self.request.num_sql_queries += 1
                 self.request.save(update_fields=['num_sql_queries'])
 
+    def _require_row(self):
+        if packing.is_packed_id(self.pk):
+            raise NotSupportedError('This query is stored with its request and cannot be changed on its own.')
+
     def save(self, *args, **kwargs):
+        self._require_row()
         with transaction.atomic(using=router.db_for_write(self)):
             self.prepare_save()
             super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
+        self._require_row()
         with transaction.atomic(using=router.db_for_write(self)):
             self.request.num_sql_queries -= 1
             self.request.save()
