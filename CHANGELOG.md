@@ -5,11 +5,18 @@
      https://github.com/VaishnavGhenge/django-silky
      ────────────────────────────────────────────────────────────────────────── -->
 
-## Unreleased
+## [1.8.2](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.8.2) (2026-12-25)
+
+Hides Silk from anonymous visitors, and fixes two crashes. No migrations.
 
 ### Security
 
 - **Anonymous visitors get a 404 instead of a redirect to the login page.** Since 1.2.2, opening `/silk/` without a login redirected to `LOGIN_URL`, which told anyone that Silk is installed and where to log in, such as a hidden admin URL. It returns the site's 404 page again, as it already did for users who are not staff. Log in first, then open `/silk/`. With `DEBUG = True`, Django's 404 page says that a login is needed.
+
+### Bug Fixes
+
+- **Two simultaneous first requests no longer break every query.** In a multi-threaded server, both could wrap Django's SQL compiler. The wrapper then called itself, and every query in that process failed with `RecursionError` until a restart. This was rare, but it took the whole app down.
+- **A request's SQL page opens in projects without sessions.** It failed with a 500 when `SessionMiddleware` was not installed, which is common in APIs with token authentication. The pages of a single query and a single profile had the same problem.
 
 ## [1.8.1](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.8.1) (2026-12-25)
 
