@@ -1,9 +1,18 @@
 from functools import WRAPPER_ASSIGNMENTS, wraps
 
-from django.contrib.auth.views import redirect_to_login
+from django.conf import settings
 from django.http import Http404
 
 from silk.config import SilkyConfig
+
+
+def _no_access(reason):
+    """The 404 for a visitor without access, with the reason on Django's debug page only.
+
+    A redirect to the login page, or a reason a custom 404 page could show, would
+    tell an anonymous visitor that Silk is installed and where to log in.
+    """
+    return Http404(reason if settings.DEBUG else '')
 
 
 def login_possibly_required(function=None, **kwargs):
@@ -13,7 +22,7 @@ def login_possibly_required(function=None, **kwargs):
     @wraps(function, assigned=WRAPPER_ASSIGNMENTS)
     def _wrapped_view(request, *args, **kw):
         if not request.user.is_authenticated:
-            return redirect_to_login(request.get_full_path())
+            raise _no_access('Silk needs a login: log in to this site first, then open this page again.')
         return function(request, *args, **kw)
 
     return _wrapped_view
@@ -36,7 +45,7 @@ def user_passes_test(test_func):
         def _wrapped_view(request, *args, **kwargs):
             if test_func(request.user):
                 return view_func(request, *args, **kwargs)
-            raise Http404
+            raise _no_access('Your user may not open Silk. By default it must be staff; see SILKY_PERMISSIONS.')
 
         return _wrapped_view
 

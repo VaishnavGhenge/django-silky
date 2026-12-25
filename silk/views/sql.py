@@ -28,15 +28,17 @@ class SQLView(View):
         request_id = kwargs.get('request_id')
         profile_id = kwargs.get('profile_id')
         per_page_param = request.GET.get('per_page')
+        # Absent in projects without SessionMiddleware, such as APIs with token authentication.
+        session = getattr(request, 'session', {})
         if per_page_param is not None:
             try:
                 per_page = int(per_page_param)
             except (TypeError, ValueError):
                 per_page = self.default_page_size
-            request.session['silk_sql_per_page'] = per_page
+            session['silk_sql_per_page'] = per_page
         else:
             try:
-                per_page = int(request.session.get('silk_sql_per_page', self.default_page_size))
+                per_page = int(session.get('silk_sql_per_page', self.default_page_size))
             except (TypeError, ValueError):
                 per_page = self.default_page_size
         context = {

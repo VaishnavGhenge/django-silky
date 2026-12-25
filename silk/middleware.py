@@ -49,6 +49,20 @@ _dynamic_mappings_lock = threading.Lock()
 _applied_dynamic_mappings = set()
 
 
+_sql_wrapper_lock = threading.Lock()
+
+
+def _install_sql_wrapper():
+    if hasattr(SQLCompiler, '_execute_sql'):
+        return
+    # Checked again under the lock: a second first request would otherwise save
+    # the wrapper as the original, and the wrapper would call itself.
+    with _sql_wrapper_lock:
+        if not hasattr(SQLCompiler, '_execute_sql'):
+            SQLCompiler._execute_sql = SQLCompiler.execute_sql
+            SQLCompiler.execute_sql = execute_sql
+
+
 def _dynamic_mapping_key(conf):
     return tuple(conf.get(k) for k in ('module', 'function', 'start_line', 'end_line', 'name'))
 
@@ -200,9 +214,7 @@ class SilkyMiddleware:
             self._apply_dynamic_mappings()
         except Exception:
             Logger.exception('Could not apply SILKY_DYNAMIC_PROFILING')
-        if not hasattr(SQLCompiler, '_execute_sql'):
-            SQLCompiler._execute_sql = SQLCompiler.execute_sql
-            SQLCompiler.execute_sql = execute_sql
+        _install_sql_wrapper()
 
         try:
             silky_config = SilkyConfig()
