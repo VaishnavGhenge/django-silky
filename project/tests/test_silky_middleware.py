@@ -1,6 +1,8 @@
+import threading
 from unittest.mock import patch
 
-from django.test import TestCase, override_settings
+from django.http import HttpRequest
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse, set_script_prefix
 
 from silk.config import SilkyConfig
@@ -115,6 +117,36 @@ class TestApplyDynamicMappings(TestCase):
                 "SILKY_AUTHENTICATION can not be enabled without Session, Authentication or Message Django's middlewares"
             ):
                 SilkyMiddleware(fake_get_response)
+
+
+class TestSqlWrapper(SimpleTestCase):
+    def test_two_simultaneous_first_requests_install_it_once(self):
+        both_looked = threading.Barrier(2)
+
+        class Meta(type):
+            def __getattr__(cls, name):
+                try:
+                    both_looked.wait(0.2)
+                except threading.BrokenBarrierError:
+                    pass
+                raise AttributeError(name)
+
+        def original():
+            pass
+
+        compiler = Meta('Compiler', (), {'execute_sql': original})
+        middleware = SilkyMiddleware(fake_get_response)
+        # What follows the installation is stopped before it uses the database from these threads.
+        with patch('silk.middleware.SQLCompiler', compiler), \
+                patch('silk.middleware._should_intercept', return_value=True), \
+                patch('silk.middleware.transaction.atomic', side_effect=RuntimeError('stop')), \
+                self.assertLogs('silk.middleware', 'ERROR'):
+            threads = [threading.Thread(target=middleware.process_request, args=(HttpRequest(),)) for _ in range(2)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertIs(compiler.__dict__['_execute_sql'], original)
 
 
 class TestShouldIntercept(TestCase):
