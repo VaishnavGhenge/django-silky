@@ -13,13 +13,13 @@ from django.core.management import call_command
 from django.db import connection
 from django.db.models.sql.compiler import SQLCompiler
 from django.http import HttpResponse
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import SimpleTestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from silk.collector import DataCollector
-from silk.middleware import SilkyMiddleware
-from silk.models import SQLQuery
+from silk.models import Profile, SQLQuery
+from silk.profiling.profiler import silk_profile
 from silk.sql import _FRAME_ENTRIES, _STACKS, _stack
 from silk.utils.bounded_cache import BoundedCache
 
@@ -221,3 +221,23 @@ class TestExplainPerShape(RecordingTestCase):
         self.record(ids=(1,))
         other = SQLQuery.objects.create(request=SQLQuery.objects.get().request, query='SELECT 1', traceback='')
         self.assertIsNone(other.plan_source())
+
+
+class TestProfileQueries(RecordingTestCase):
+    def linked(self):
+        def view(request):
+            User.objects.count()
+            with silk_profile(name='block'):
+                list(User.objects.filter(pk=1))
+                list(User.objects.filter(pk=2))
+            return HttpResponse()
+        with silk_sql_installed():
+            self.call(view)
+        return [json.loads(q.params) for q in Profile.objects.latest('pk').queries.order_by('pk')]
+
+    def test_a_block_is_linked_to_its_own_queries(self):
+        self.assertEqual(self.linked(), [[1], [2]])
+
+    def test_also_when_the_database_returns_no_ids_from_a_bulk_insert(self):
+        with patch.object(type(connection.features), 'can_return_rows_from_bulk_insert', False):
+            self.assertEqual(self.linked(), [[1], [2]])
