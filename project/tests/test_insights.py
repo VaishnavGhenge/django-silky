@@ -125,6 +125,13 @@ class TestSuggestFix(TestCase):
         group = [q(f'SELECT "shop_item"."id" FROM "shop_item" WHERE "shop_item"."order_id" = {i}') for i in range(5)]
         self.assertIn("prefetch_related('item_set')", suggest_fix(group)['code'])
 
+    def test_reverse_fk_uses_the_models_own_related_name(self):
+        group = [q(f'SELECT "silk_sqlquery"."id" FROM "silk_sqlquery" WHERE "silk_sqlquery"."request_id" = {i}') for i in range(5)]
+        self.assertIn("prefetch_related('queries')", suggest_fix(group)['code'])
+
+    def test_generated_code_is_not_app_code(self):
+        self.assertIsNone(app_frame('  File "<frozen runpy>", line 88, in _run_code\n    x\n'))
+
     def test_duplicate_suggests_reuse_or_cache(self):
         fix = suggest_fix([q('SELECT 1 FROM t')] * 3)
         self.assertEqual(fix['kind'], 'dup')
