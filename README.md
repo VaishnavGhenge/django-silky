@@ -135,14 +135,16 @@ urlpatterns += [
 ]
 ```
 
-### Migrate and collect static
+### Migrate and open the UI
 
 ```bash
 python manage.py migrate
-python manage.py collectstatic
+python manage.py createsuperuser  # if you have no staff user yet
 ```
 
-The UI is now available at `/silk/`.
+Log in to your site as a staff user, for example at `/admin/`, then open `/silk/`. Without a login it returns a 404 (see [Authentication](#authentication)). `manage.py silk` needs no login.
+
+Where static files are not served by `runserver`, run `python manage.py collectstatic` too.
 
 ---
 
@@ -239,7 +241,7 @@ Silk generates a `curl` command and a Django test-client snippet for every reque
 
 ### Authentication
 
-**Silk is locked down by default.** Unauthenticated or non-staff requests to `/silk/` return **404 Not Found** — as if the app weren't mounted — so an accidental production deployment can't leak profiling data.
+**Silk is locked down by default.** Unauthenticated or non-staff requests to `/silk/` return **404 Not Found**, with the same page as a URL that does not exist. They are never redirected to a login page, because that would tell an anonymous visitor where to log in. With `DEBUG = True`, Django's 404 page says why.
 
 ```python
 # To expose the UI publicly (internal dev-only, not recommended):

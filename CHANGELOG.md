@@ -5,6 +5,12 @@
      https://github.com/VaishnavGhenge/django-silky
      ────────────────────────────────────────────────────────────────────────── -->
 
+## Unreleased
+
+### Security
+
+- **Anonymous visitors get a 404 instead of a redirect to the login page.** Since 1.2.2, opening `/silk/` without a login redirected to `LOGIN_URL`, which told anyone that Silk is installed and where to log in, such as a hidden admin URL. It returns the site's 404 page again, as it already did for users who are not staff. Log in first, then open `/silk/`. With `DEBUG = True`, Django's 404 page says that a login is needed.
+
 ## [1.8.1](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.8.1) (2026-12-25)
 
 Masks secrets in recorded response bodies, and accepts short request ids in `manage.py silk`. No migrations.
