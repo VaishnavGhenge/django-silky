@@ -309,7 +309,7 @@ def pattern_detail(pattern_hash, repeat_min=REPEAT_MIN):
     fix = None
     if occurrences and occurrences[0]['n'] >= repeat_min:
         group = list(_all_queries().filter(pattern_hash=pattern_hash, request_id=occurrences[0]['request'].pk)[:50])
-        fix = suggest_fix(group)
+        fix = suggest_fix(group, app_frame(group[0].traceback))
         fix['kind'] = repeat_kind(group)
 
     return {
@@ -410,7 +410,7 @@ def hotspot_detail(location, repeat_min=REPEAT_MIN):
             per_request[top['request_id']] += top['n']
         group = list(_all_queries().filter(code_location=location, pattern_hash=worst['pattern_hash'],
                                            request_id=per_request.most_common(1)[0][0])[:50])
-        fix = suggest_fix(group)
+        fix = suggest_fix(group, app_frame(group[0].traceback))
         fix['kind'] = repeat_kind(group)
 
     # One line can reach the database through several libraries; name one only when all patterns share it.

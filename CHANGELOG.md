@@ -9,6 +9,10 @@
 
 Run `migrate silk`: `0013_querypack_sharedtext` adds two empty tables and does not touch existing rows.
 
+### New Features
+
+- **API projects see which serializer field causes an N+1.** Queries run inside a Django REST framework serializer were blamed on the server's entry line, because no line of the project is on the stack. Silk now names the field (`UserSerializer.groups`), shows the line that declares it, and suggests the full path to fetch, such as `prefetch_related('groups__permissions')`. Django Ninja schema fields are named too, with a path only for fields of the outermost schema. Queries run by a generic view, a viewset or a Ninja endpoint without a line of their own are blamed on that view. Applies to new recordings, and costs about 5 µs per query run this way.
+
 ### Improvements
 
 - **Recorded requests take far less space.** A request's SQL queries are stored as one compressed row, and each distinct SQL template, stack and plan once, instead of a row with a full stack for every query. Bodies and headers are compressed, and a JSON response body is stored once instead of twice. A request with 241 queries went from 1,450 KB to about 3 KB on SQLite. Old requests stay readable next to new ones, and `migrate silk 0012` writes everything back as ordinary rows. Set `SILKY_COMPACT_QUERIES = False` to keep one row per query. See "How queries are stored" in the README for what this changes for code that reads `SQLQuery` itself.

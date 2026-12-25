@@ -85,6 +85,7 @@ def app_frame(traceback):
     the database between that line and the query, or None. When the query comes
     from a library the app line only hands control to (a middleware calling
     get_response, a view returning serializer.data), 'via' is the code that ran it.
+    'relation' is set when the line is a serializer or schema field; see _relation().
     """
     frames = parse_frames(traceback)
     if not any(f['app'] for f in frames):
@@ -93,7 +94,56 @@ def app_frame(traceback):
         frames.reverse()
     i = next(i for i, f in enumerate(frames) if f['app'])
     via = next((f for f in frames[:i] if not _is_db_frame(f['file'])), None)
-    return {**frames[i], 'via': {**via, 'short': lib_path(via['file'])} if via else None}
+    return {**frames[i], 'via': {**via, 'short': lib_path(via['file'])} if via else None, 'relation': _relation(frames[i:])}
+
+
+_SOURCE = re.compile(r'''\bsource=['"]([\w.*]+)['"]''')
+_RELATED_FIELD = re.compile(r'(?:Serializer|RelatedField)\(')
+
+
+def _is_in(frame, path, func):
+    return frame['func'] == func and frame['file'].replace('\\', '/').endswith(path)
+
+
+def _hops(frame, last):
+    """The relations a serializer field follows: ['customer'] for CharField(source='customer.name')."""
+    source = _SOURCE.search(frame['code'])
+    hops = (source.group(1) if source else frame['func'].split('.', 1)[1]).split('.')
+    if hops == ['*']:
+        return []
+    if hops[-1] == 'all':
+        return hops[:-1]
+    # The end of a dotted path is a plain value, unless the field itself serializes a related object.
+    return hops[:-1] if last and len(hops) > 1 and not _RELATED_FIELD.search(frame['code']) else hops
+
+
+def _relation(frames):
+    """What to fetch up front when frames[0] is a serializer field, as {'path', 'many'}, or None.
+
+    'path' is written like Django's lookups, from the outermost serializer
+    ('lines__product'). 'many' tells whether a step before the last is a list,
+    which select_related() cannot follow. silk/utils/framework_frames.py puts
+    the field's entry right before the library frame it was made from.
+    """
+    if len(frames) < 2 or '.' not in frames[0]['func']:
+        return None
+    if _is_in(frames[1], 'ninja/schema.py', '__getattr__'):
+        # One validator is for the response, one for the schema. With more the schema is nested, and the
+        # fields leading to it are no longer on the stack.
+        nested = sum(_is_in(f, 'ninja/schema.py', '_run_root_validator') for f in frames) > 2
+        hops = _hops(frames[0], last=True)
+        return {'path': '__'.join(hops), 'many': False} if hops and not nested else None
+    hops, many, in_list = [], False, False
+    for frame, caller in zip(frames, frames[1:]):
+        if 'self.child.' in frame['code'] and frame['file'].replace('\\', '/').endswith('rest_framework/serializers.py'):
+            in_list = True
+        elif _is_in(caller, 'rest_framework/serializers.py', 'to_representation') and 'field.' in caller['code']:
+            if not frame['app'] or '.' not in frame['func']:
+                return None   # a library's serializer: its field is not known, so neither is the path
+            many = many or in_list
+            in_list = False
+            hops = _hops(frame, last=frame is frames[0]) + hops
+    return {'path': '__'.join(hops), 'many': many} if hops else None
 
 
 LOCATION_MAX = 300
@@ -181,16 +231,32 @@ def _suggest_write_fix(verb, table, kind, count):
     }
 
 
-def suggest_fix(queries):
+def _suggest_relation_fix(relation, frame, sql, kind):
+    """suggest_fix for a query a serializer or schema field runs: the relation is known by name."""
+    path = relation['path']
+    join = _FK_LOOKUP.search(sql) and not relation['many']
+    how = 'Join it' if join else 'Load it in one extra query'
+    return {
+        'kind': kind,
+        'short': f'Fetch {path} with the rows',
+        'text': f"{frame['func']} loads {path} for every row. {how} where the view builds its queryset.",
+        'code': f"queryset = queryset.{'select' if join else 'prefetch'}_related('{path}')",
+    }
+
+
+def suggest_fix(queries, frame=None):
     """A likely fix for a repeated query, as {'kind', 'short', 'text', 'code'}.
 
-    Read from the SQL, so it is a starting point rather than a guarantee.
+    Read from the SQL and, if given, the app_frame() that ran it, so it is a
+    starting point rather than a guarantee.
     """
     kind = repeat_kind(queries)
     count = len(queries)
     write = _WRITE.match(queries[0].query)
     if write:
         return _suggest_write_fix(write.group(1).upper(), write.group(2), kind, count)
+    if frame and frame.get('relation'):
+        return _suggest_relation_fix(frame['relation'], frame, queries[0].query, kind)
     if kind == 'dup':
         return {
             'kind': kind,
@@ -308,7 +374,7 @@ def request_insights(silk_request, queries, repeat_min=N1_MIN):
             'total_ms': g.total_time_taken,
             'pct': min(100, g.total_time_taken / total_ms * 100) if total_ms else 0,
             'kind': repeat_kind(g.queries),
-            'fix': suggest_fix(g.queries),
+            'fix': suggest_fix(g.queries, frame),
             'frame': frame,
             'sql': g.representative.display_query,
             'query': g.representative,

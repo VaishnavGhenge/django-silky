@@ -13,6 +13,7 @@ from django.utils.encoding import force_str
 from silk.collector import DataCollector
 from silk.config import SilkyConfig
 from silk.utils.bounded_cache import BoundedCache
+from silk.utils.framework_frames import finder_for, framework_entry
 from silk.utils.sql_params import capture_params
 
 Logger = logging.getLogger('silk.sql')
@@ -75,17 +76,17 @@ def _safe(entry_for, frame):
         return ''
 
 
-def _is_template_frame(frame):
-    """Whether the frame's entry depends on what it is rendering, not only on its code and position."""
+def _is_live_frame(frame):
+    """Whether the frame's entry depends on what it is working on, not only on its code and position."""
     code = frame.f_code
-    return '__jinja_template__' in frame.f_globals or (
+    return '__jinja_template__' in frame.f_globals or finder_for(code) is not None or (
         code.co_name == 'render_annotated' and code.co_filename.endswith(_TEMPLATE_BASE))
 
 
-def _template_state(frame):
+def _live_state(frame):
     """(the entry that replaces the frame's own, the entry that goes before it); either can be ''."""
     jinja2 = _safe(_jinja2_frame, frame)
-    return (jinja2, '') if jinja2 else ('', _safe(_template_frame, frame))
+    return (jinja2, '') if jinja2 else ('', _safe(_template_frame, frame) or _safe(framework_entry, frame))
 
 
 def _frame_entry(frame):
@@ -100,12 +101,12 @@ def _frame_entry(frame):
 
 
 class _Stack:
-    """A formatted stack. template_frames: positions whose entry depends on live state, in which case text is None."""
-    __slots__ = ('text', 'template_frames', 'keep')
+    """A formatted stack. live_frames: positions whose entry depends on live state, in which case text is None."""
+    __slots__ = ('text', 'live_frames', 'keep')
 
-    def __init__(self, text, template_frames, keep):
+    def __init__(self, text, live_frames, keep):
         self.text = text
-        self.template_frames = template_frames
+        self.live_frames = live_frames
         self.keep = keep
 
 
@@ -134,7 +135,7 @@ def _capture_stack(frame, collector=None):
         add(id(outer))
     key = tuple(key)
     stack = _STACKS.get(key)
-    if stack is None or stack.template_frames:
+    if stack is None or stack.live_frames:
         stack = _format_stack(innermost, frame, outer, key, stack)
     return stack
 
@@ -147,14 +148,14 @@ def _format_stack(innermost, last, outer, key, known):
             break
         frame = frame.f_back
     if known is None:
-        template_frames = tuple(i for i, f in enumerate(frames) if _is_template_frame(f))
+        live_frames = tuple(i for i, f in enumerate(frames) if _is_live_frame(f))
     else:
-        template_frames = known.template_frames
+        live_frames = known.live_frames
     keep = ([f.f_code for f in frames], outer)
-    if template_frames:
+    if live_frames:
         if known is None:
-            _STACKS.put(key, _Stack(None, template_frames, keep), len(frames) * _FRAME_OVERHEAD)
-        states = {i: _template_state(frames[i]) for i in template_frames}
+            _STACKS.put(key, _Stack(None, live_frames, keep), len(frames) * _FRAME_OVERHEAD)
+        states = {i: _live_state(frames[i]) for i in live_frames}
         key = (key, tuple(states.values()))
         known = _STACKS.get(key)
         if known is not None:
@@ -172,7 +173,7 @@ def _format_stack(innermost, last, outer, key, known):
 
 
 def _stack(collector=None):
-    """The caller's stack formatted like traceback.format_stack(), innermost call first, with template lines."""
+    """The caller's stack formatted like traceback.format_stack(), innermost call first, with template and serializer lines."""
     return _capture_stack(sys._getframe(1), collector).text
 
 
