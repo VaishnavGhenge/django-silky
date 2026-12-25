@@ -350,7 +350,9 @@ SILKY_META = True  # shows how long Silk itself takes per request
 SILKY_SENSITIVE_KEYS = {'username', 'api', 'token', 'key', 'secret', 'password', 'signature'}
 ```
 
-Silk replaces a value with `********************` before storing it when its name contains any of these keys (case-insensitive substring match). This applies to request body fields (form and JSON), request and response header names, query-string parameter names, and query parameters inside URL-valued headers such as `Referer` and `Location`. So `X-Api-Key`, `X-CSRFToken`, `?access_token=` and `Referer: https://example.com/?token=...` are all masked. The `Authorization` header (and `Proxy-Authorization`) is always masked, and the `Cookie` header is masked while `SILKY_HIDE_COOKIES = True` (the default).
+Silk replaces a value with `********************` before storing it when its name contains any of these keys (case-insensitive substring match). This applies to request body fields (form and JSON), request and response header names, query-string parameter names, query parameters inside URL-valued headers such as `Referer` and `Location`, and response body fields (JSON and form-encoded). So `X-Api-Key`, `X-CSRFToken`, `?access_token=` and `Referer: https://example.com/?token=...` are all masked. The `Authorization` header (and `Proxy-Authorization`) is always masked, and the `Cookie` header is masked while `SILKY_HIDE_COOKIES = True` (the default).
+
+Response bodies are matched on field names, so a link such as `https://example.com/api/products/` is kept, and a sensitive query parameter inside a URL is masked. Only Silk's copy changes, never the response sent to the client. HTML, plain text and other formats are stored as they are, and so is JSON that does not parse as one document, such as newline-delimited JSON.
 
 Because the match is a substring, the default keys also mask some harmless names: `api` matches `capital` and `X-Api-Version`, and `key` matches `keyword`, `sort_key` and `Sec-WebSocket-Key`. Set `SILKY_SENSITIVE_KEYS` to a narrower set if that hides values you need.
 

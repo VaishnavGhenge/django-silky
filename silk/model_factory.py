@@ -1,9 +1,11 @@
 import base64
+import gzip
 import json
 import logging
 import re
 import sys
 import traceback
+import zlib
 from urllib.parse import unquote_plus
 from uuid import UUID
 
@@ -69,6 +71,20 @@ def _mask_url_query(value, pattern, substitute):
             return f'{match.group(1)}{match.group(2)}={substitute}'
         return match.group(0)
     return head + _QUERY_PAIR.sub(mask, sep + query)
+
+
+def _mask_json(value, pattern):
+    """Parsed JSON with the values under sensitive names masked.
+
+    Other strings are kept even when they contain a sensitive word: response
+    data is full of harmless ones, such as links to /api/. Only sensitive query
+    parameters inside a URL are masked in them.
+    """
+    if isinstance(value, dict):
+        return {k: MASK if pattern.search(k) else _mask_json(v, pattern) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_mask_json(v, pattern) for v in value]
+    return _mask_url_query(value, pattern, MASK)
 
 
 class RequestModelFactory:
@@ -283,6 +299,40 @@ class ResponseModelFactory:
         self.response = response
         self.request = DataCollector().request
 
+    def _mask_credentials(self, content, content_type, char_set):
+        """A JSON or form-encoded body with its sensitive values masked; content itself when it has none."""
+        pattern = _sensitive_key_pattern()
+        if not pattern:
+            return content
+        gzipped = self.response.get('content-encoding', '') == 'gzip'
+        encoding = char_set or 'utf-8'
+        try:
+            data = gzip.decompress(content) if gzipped else content
+            if isinstance(data, bytes):
+                try:
+                    data = data.decode(encoding, errors='replace')
+                except LookupError:
+                    encoding = 'utf-8'
+                    data = data.decode(encoding, errors='replace')
+            text = data.lstrip('\ufeff \t\r\n')
+            if content_type in content_type_form:
+                masked = _mask_url_query(f'?{text}', pattern, MASK)[1:]
+                if masked == text:
+                    return content
+            # Any content type: HttpResponse(json.dumps(...)) is sent as text/html.
+            elif text.startswith(('{', '[')):
+                parsed = json.loads(text)
+                masked = _mask_json(parsed, pattern)
+                if masked == parsed:
+                    return content
+                masked = json.dumps(masked, ensure_ascii=SilkyConfig().SILKY_JSON_ENSURE_ASCII)
+            else:
+                return content
+        except (ValueError, OSError, EOFError, zlib.error, RecursionError):
+            return content
+        masked = masked.encode(encoding, errors='replace')
+        return gzip.compress(masked) if gzipped else masked
+
     def body(self):
         body = ''
         content_type, char_set = _parse_content_type(self.response.get('content-type', ''))
@@ -307,6 +357,8 @@ class ResponseModelFactory:
                             'Size of %d for %s is less than %d so saving response body'
                             % (size, self.request.path, max_body_size)
                         )
+            if content:
+                content = self._mask_credentials(content, content_type, char_set)
             if content and content_type in content_types_parseable:
                 # TODO: Perhaps theres a way to format the JSON without parsing it?
                 try:
