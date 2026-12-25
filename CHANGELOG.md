@@ -5,7 +5,9 @@
      https://github.com/VaishnavGhenge/django-silky
      ────────────────────────────────────────────────────────────────────────── -->
 
-## Unreleased
+## [1.8.1](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.8.1) (2026-12-25)
+
+Masks secrets in recorded response bodies, and accepts short request ids in `manage.py silk`. No migrations.
 
 ### Security
 
