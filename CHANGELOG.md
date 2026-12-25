@@ -5,6 +5,13 @@
      https://github.com/VaishnavGhenge/django-silky
      ────────────────────────────────────────────────────────────────────────── -->
 
+## Unreleased
+
+### Improvements
+
+- **Recording queries costs much less.** Silk formatted the whole stack, masked the parameters and compiled the SQL a second time for every query. Each distinct stack and SQL text is now processed once per process, and the SQL is compiled once. The caches hold up to about 20 MB per process.
+- **Each query shape is explained once per request.** An N+1 of 200 queries ran 200 extra `EXPLAIN`s. The page of a repeated query shows the plan of the first one, with a note that its values can differ, and `manage.py silk query` adds `plan_from_query_id`.
+
 ## [1.8.2](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.8.2) (2026-12-25)
 
 Hides Silk from anonymous visitors, and fixes two crashes. No migrations.

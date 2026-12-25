@@ -43,6 +43,9 @@ class DataCollector(metaclass=Singleton):
     and hence must collect data and perform the save at the end.
     """
 
+    # The code object of SilkyMiddleware.__call__, set by silk.middleware.
+    middleware_code = None
+
     def __init__(self):
         super().__init__()
         self.local = local()
@@ -68,8 +71,27 @@ class DataCollector(metaclass=Singleton):
     def _configure(self):
         self.local.objects = {}
         self.local.temp_identifier = 0
+        self.local.outer_stack = None
+        self.local.explained = set()
         self.stop_python_profiler()
         self.local.pythonprofiler = None
+
+    @property
+    def outer_stack(self):
+        """The stack outside Silk's middleware for this request, once a query needed it."""
+        return getattr(self.local, 'outer_stack', None)
+
+    @outer_stack.setter
+    def outer_stack(self, value):
+        self.local.outer_stack = value
+
+    def first_of_shape(self, shape):
+        """Whether this request asks about *shape*, any hashable, for the first time."""
+        explained = self.local.explained
+        if shape in explained:
+            return False
+        explained.add(shape)
+        return True
 
     @property
     def objects(self):
@@ -119,20 +141,13 @@ class DataCollector(metaclass=Singleton):
         raise SilkNotConfigured(err + ' Is the middleware installed correctly?')
 
     def register_objects(self, typ, *args):
-        self.ensure_middleware_installed()
+        local = self.local
+        if not hasattr(local, 'temp_identifier'):
+            raise_middleware_error()
+        objects = local.objects.setdefault(typ, {})
         for arg in args:
-            ident = self.get_identifier()
-            objects = self.objects
-            if objects is None:
-                # This can happen if the SilkyMiddleware.process_request is not
-                # called for whatever reason. Perhaps if another piece of
-                # middleware is not playing ball.
-                self._raise_not_configured(
-                    'Attempt to register object of type %s without initialisation. '
-                )
-            if typ not in objects:
-                self.objects[typ] = {}
-            self.objects[typ][ident] = arg
+            local.temp_identifier += 1
+            objects[local.temp_identifier] = arg
 
     def register_query(self, *args):
         self.register_objects(TYP_QUERIES, *args)
@@ -174,12 +189,10 @@ class DataCollector(metaclass=Singleton):
             sql_query = models.SQLQuery(**{k: v for k, v in query.items() if k != 'model'})
             sql_queries += [sql_query]
 
-        models.SQLQuery.objects.bulk_create(sql_queries)
-        sql_queries = models.SQLQuery.objects.filter(request=self.request)
-        for sql_query in sql_queries.all():
-            query = self.queries.get(sql_query.identifier)
-            if query:
-                query['model'] = sql_query
+        if sql_queries:
+            models.SQLQuery.objects.bulk_create(sql_queries)
+        if any(profile.get(TYP_QUERIES) for profile in self.profiles.values()):
+            self._attach_models(sql_queries)
 
         for profile in self.profiles.values():
             profile_query_models = []
@@ -206,6 +219,16 @@ class DataCollector(metaclass=Singleton):
             if profile_query_models:
                 profile.queries.set(profile_query_models)
         self._record_meta_profiling()
+
+    def _attach_models(self, sql_queries):
+        """Give each query dict its saved row, which profiles link to."""
+        if not all(q.pk for q in sql_queries):
+            # Backends that do not return the ids of a bulk insert, such as MySQL.
+            sql_queries = models.SQLQuery.objects.filter(request=self.request).only('pk', 'identifier')
+        for sql_query in sql_queries:
+            query = self.queries.get(sql_query.identifier)
+            if query:
+                query['model'] = sql_query
 
     def register_silk_query(self, *args):
         self.register_objects(TYP_SILK_QUERIES, *args)

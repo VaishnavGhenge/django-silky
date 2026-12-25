@@ -10,6 +10,7 @@ import statistics
 import sys
 import sysconfig
 
+from silk.utils.bounded_cache import BoundedCache
 from silk.utils.n_plus_one import detect_n_plus_one
 from silk.utils.prefs import N1_MIN
 from silk.utils.sql_params import has_placeholder
@@ -96,10 +97,18 @@ def app_frame(traceback):
 
 
 LOCATION_MAX = 300
+_LOCATIONS = BoundedCache(8_000_000)
 
 
 def code_location(traceback):
     """'path:line' of the app frame that ran a query, sized for SQLQuery.code_location, or ''."""
+    location = _LOCATIONS.get(traceback)
+    if location is None:
+        location = _LOCATIONS.put(traceback, _code_location(traceback), len(traceback or '') + 400)
+    return location
+
+
+def _code_location(traceback):
     frame = app_frame(traceback)
     if not frame:
         return ''
