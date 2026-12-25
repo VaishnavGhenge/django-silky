@@ -207,7 +207,7 @@ SILKY_DYNAMIC_PROFILING = [{
 
 ### Command Line and Coding Agents
 
-`python manage.py silk <command>` prints the recorded data as JSON, so Claude Code, Codex or a script can read it without the UI. Each list prints ids that the detail commands take, and the agent decides which to call.
+`python manage.py silk <command>` prints the recorded data as JSON, so Claude Code, Codex or a script can read it without the UI. Each list prints ids that the detail commands take, and the agent decides which to call. A request id can be shortened to its first characters (at least 4), as long as only one request matches: `silk request 9994eb9a`.
 
 | Command | Prints |
 |---|---|

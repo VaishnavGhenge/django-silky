@@ -11,6 +11,10 @@
 
 - **Secrets in response bodies are masked.** Request bodies were masked, but a response such as `{"access_token": "..."}` from a login endpoint was stored in clear and shown in the UI. JSON and form-encoded responses, gzipped ones included, are now masked by field name with `SILKY_SENSITIVE_KEYS`, and so are sensitive query parameters in URLs inside them. The default keys match substrings, so harmless fields such as `api_version` or `keywords` are masked too; set `SILKY_SENSITIVE_KEYS` to a narrower set if that hides values you need. HTML and plain text are stored as they are. Only new recordings are masked: run `python manage.py silk_clear_request_log` to remove older ones.
 
+### New Features
+
+- **Short request ids in `manage.py silk`.** `request`, `compare` and `profile` accept the first characters of an id (at least 4) when only one request matches, and say so when more than one does.
+
 ## [1.8.0](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.8.0) (2026-12-25)
 
 Pages show less at once: charts instead of tables, one line per query, and one list of what to look at first. Silk now stores each query as its SQL template with the parameters in a separate column, and masks parameters bound to sensitive columns. Run `migrate silk`: `0011_backfill_sqlquery_pattern_location` (see Bug Fixes) and `0012_sqlquery_params` (one nullable column, no backfill).

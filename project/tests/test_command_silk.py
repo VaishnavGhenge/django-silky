@@ -139,6 +139,24 @@ class TestDetails(TestCase):
         self.assertEqual(run('profile', str(r.pk), '--sort', 'tottime')['cprofile'][0]['location'], '/app/shop/tax.py:12')
         self.assertTrue(run('request', str(r.pk))['has_cprofile'])
 
+    def test_request_ids_can_be_shortened(self):
+        first, second = (Request.objects.create(pk=pk, path='/orders/', time_taken=5) for pk in (
+            '9994eb9a-0c90-4b29-8e4e-29fdc99be8fd', '9994e000-34fe-45cf-8aa5-c412496026a8'))
+        self.assertEqual(run('request', '9994eb9a')['id'], first.pk)
+        self.assertEqual(run('profile', '9994eb9a-0c')['id'], first.pk)
+        data = run('compare', '9994eb', '9994e0')
+        self.assertEqual((data['before']['id'], data['after']['id']), (first.pk, second.pk))
+        with self.assertRaisesMessage(CommandError, '9994e matches more than one request'):
+            run('request', '9994e')
+        for pk in ('', '999', '%', '0c90'):
+            with self.subTest(pk), self.assertRaisesMessage(CommandError, 'No recorded request'):
+                run('request', pk)
+
+    def test_a_full_id_wins_over_a_longer_one_it_starts(self):
+        for pk in ('abcd', 'abcdef'):
+            Request.objects.create(pk=pk, path='/orders/', time_taken=5)
+        self.assertEqual(run('request', 'abcd')['id'], 'abcd')
+
     def test_unknown_ids_name_the_command_that_lists_them(self):
         for args, hint in ((('request', 'nope'), 'silk requests'), (('pattern', 'nope'), 'silk patterns'),
                            (('hotspot', 'x.py:1'), 'silk hotspots'), (('query', '0'), 'silk request ID'),
