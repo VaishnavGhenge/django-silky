@@ -22,6 +22,7 @@ from silk.utils.sql_params import has_placeholder
 
 DEFAULT_LIMIT = 20
 SQL_MAX = 2000
+ID_PREFIX_MIN = 4
 WITHHELD = '[recorded with its values inline; pass --show-values to print it]'
 
 EPILOG = """\
@@ -30,6 +31,8 @@ Typical use:
   silk requests --endpoint NAME     recorded requests of one endpoint, with their ids
   silk request ID                   why that request is slow: repeated queries, likely fixes, calling lines
   silk compare BEFORE_ID AFTER_ID   what changed after a fix (send the request again first)
+
+A request id can be shortened to its first characters (at least 4), as long as only one request matches.
 
 Times are milliseconds. "n1" means one query shape ran many times in one request with different values,
 "dup" that the same query ran again with the same values.
@@ -158,7 +161,14 @@ class Command(BaseCommand):
     # ── Lookups ───────────────────────────────────────────────────
 
     def _request(self, pk):
-        r = Request.objects.select_related('response').defer('raw_body', 'body', 'pyprofile').filter(pk=pk).first()
+        """The request with this id, or the only one whose id starts with it."""
+        qs = Request.objects.select_related('response').defer('raw_body', 'body', 'pyprofile')
+        r = qs.filter(pk=pk).first()
+        if r is None and len(pk) >= ID_PREFIX_MIN:
+            matches = list(qs.filter(pk__startswith=pk).order_by()[:2])
+            if len(matches) > 1:
+                raise CommandError(f'{pk} matches more than one request. Use more of the id; list ids with: silk requests')
+            r = matches[0] if matches else None
         if r is None:
             raise CommandError(f'No recorded request {pk}. List ids with: silk requests')
         return r
