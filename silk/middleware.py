@@ -286,3 +286,6 @@ class SilkyMiddleware:
                     break
                 attempts += 1
         return response
+
+
+DataCollector.middleware_code = SilkyMiddleware.__call__.__code__

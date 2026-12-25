@@ -1,6 +1,8 @@
 import hashlib
 import re
 
+from silk.utils.bounded_cache import BoundedCache
+
 # Only replace single-quoted string *literals* (values).
 # Double-quoted identifiers like "table"."column" are kept intact
 # so the fingerprint remains human-readable for grouping.
@@ -9,6 +11,7 @@ _RE_STRINGS = re.compile(r"'[^']*'")
 _RE_PLACEHOLDERS = re.compile(r'%s')
 _RE_NUMBERS = re.compile(r'\b\d+\b')
 _RE_WHITESPACE = re.compile(r'\s+')
+_HASHES = BoundedCache(2_000_000)
 
 
 def fingerprint_query(sql: str) -> str:
@@ -20,7 +23,9 @@ def fingerprint_query(sql: str) -> str:
 
 def pattern_hash(sql: str) -> str:
     """Stable id for a query's shape: SHA-1 of its fingerprint (values replaced by ?)."""
-    return hashlib.sha1(fingerprint_query(sql or '').encode('utf-8')).hexdigest()
+    sql = sql or ''
+    return _HASHES.get(sql) or _HASHES.put(
+        sql, hashlib.sha1(fingerprint_query(sql).encode('utf-8')).hexdigest(), len(sql) + 200)
 
 
 class NPlusOneGroup:
