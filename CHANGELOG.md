@@ -11,6 +11,8 @@
 
 - **Recording queries costs much less.** Silk formatted the whole stack, masked the parameters and compiled the SQL a second time for every query. Each distinct stack and SQL text is now processed once per process, and the SQL is compiled once. The caches hold up to about 20 MB per process.
 - **Each query shape is explained once per request.** An N+1 of 200 queries ran 200 extra `EXPLAIN`s. The page of a repeated query shows the plan of the first one, with a note that its values can differ, and `manage.py silk query` adds `plan_from_query_id`.
+- **Recordings are saved after the response is sent.** Recording took 6 to 8 statements for a request without queries, before the client got its answer. It now takes 2 or 3 `INSERT`s once the response is out, and nothing is read back. The request row is no longer there while the view runs, and `SILKY_INTERCEPT_STATUS_CODES` no longer writes and deletes rows for requests it discards.
+- **Garbage collection deletes with 8 statements per run** instead of loading the id of every query, unless your project has relations to Silk's tables or listens to their delete signals. It runs after the response, and an automatic run deletes at most 100 requests in most setups, so a large backlog no longer stalls one request.
 
 ## [1.8.2](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.8.2) (2026-12-25)
 

@@ -73,18 +73,80 @@ def _mask_url_query(value, pattern, substitute):
     return head + _QUERY_PAIR.sub(mask, sep + query)
 
 
-def _mask_json(value, pattern):
-    """Parsed JSON with the values under sensitive names masked.
+class _KeyMemo(dict):
+    """Whether a name is sensitive: a list of rows repeats the same few names thousands of times."""
+
+    def __init__(self, pattern):
+        super().__init__()
+        self.pattern = pattern
+
+    def __missing__(self, key):
+        found = self[key] = bool(self.pattern.search(key))
+        return found
+
+
+def _mask_json(value, sensitive):
+    """Parsed JSON with the values under sensitive names masked; *value* itself when nothing was masked.
 
     Other strings are kept even when they contain a sensitive word: response
     data is full of harmless ones, such as links to /api/. Only sensitive query
     parameters inside a URL are masked in them.
     """
-    if isinstance(value, dict):
-        return {k: MASK if pattern.search(k) else _mask_json(v, pattern) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_mask_json(v, pattern) for v in value]
-    return _mask_url_query(value, pattern, MASK)
+    kind = type(value)
+    if kind is str:
+        return _mask_url_query(value, sensitive.pattern, MASK) if '?' in value else value
+    if kind is dict:
+        out, changed = {}, False
+        for k, v in value.items():
+            masked = MASK if sensitive[k] else _mask_json(v, sensitive)
+            changed = changed or masked is not v
+            out[k] = masked
+        return out if changed else value
+    if kind is list:
+        out = [_mask_json(v, sensitive) for v in value]
+        return out if any(a is not b for a, b in zip(out, value)) else value
+    return value
+
+
+class _RequestSnapshot:
+    """The parts of a request Silk records, as they are before the view and other middleware can change them."""
+
+    def __init__(self, request, content_type):
+        self.path = request.path
+        self.headers = request.headers
+        self.GET = request.GET
+        self._body = self._body_error = None
+        if content_type == multipart_form:
+            return
+        try:
+            self._body = request.body
+        except RequestDataTooBig as e:
+            self._body_error = e
+            self.POST, self.FILES = request.POST, request.FILES
+        else:
+            if content_type in content_type_form:
+                self.POST = request.POST
+
+    @property
+    def body(self):
+        if self._body_error is not None:
+            raise self._body_error
+        return self._body
+
+
+class _ResponseSnapshot:
+    """The parts of a response Silk records: middleware outside Silk (GZip) may still change the response."""
+
+    def __init__(self, response):
+        self.status_code = response.status_code
+        self.headers = dict(response.headers.items())
+        self.content = getattr(response, 'content', '')
+
+    def get(self, name, default=None):
+        for k, v in self.headers.items():
+            if k.lower() == name:
+                return v
+        return default
 
 
 class RequestModelFactory:
@@ -95,6 +157,10 @@ class RequestModelFactory:
     def __init__(self, request):
         super().__init__()
         self.request = request
+
+    @property
+    def content(self):
+        return getattr(self.request, '_body', None)
 
     def content_type(self):
         content_type = self.request.headers.get('content-type', '')
@@ -128,8 +194,11 @@ class RequestModelFactory:
         sensitive_keys = SilkyConfig().SILKY_SENSITIVE_KEYS
         key_string = '|'.join(_as_regex(k) for k in sensitive_keys if k)
 
+        if not body:
+            return body
+        pattern = re.compile(key_string, re.I)
+
         def replace_pattern_values(obj):
-            pattern = re.compile(key_string, re.I)
             if isinstance(obj, dict):
                 for key in obj.keys():
                     if key_string and pattern.search(key):
@@ -268,6 +337,20 @@ class RequestModelFactory:
 
         return resolved.view_name
 
+    def start_request_model(self):
+        """An unsaved Request with its id, path and method; fill() does the rest once the response is out."""
+        request_model = models.Request(path=self.request.path, method=self.request.method)
+        self.request = _RequestSnapshot(self.request, self.content_type()[0])
+        return request_model
+
+    def fill(self, request_model):
+        """Set the masked headers, query parameters and bodies."""
+        body, raw_body = self.body()
+        request_model.query_params = self.query_params()
+        request_model.encoded_headers = self.encoded_headers()
+        request_model.body = body
+        request_model.raw_body = raw_body
+
     def construct_request_model(self):
         body, raw_body = self.body()
         query_params = self.query_params()
@@ -299,6 +382,15 @@ class ResponseModelFactory:
         self.response = response
         self.request = DataCollector().request
 
+    def snapshot(self):
+        """Detach from the response, so the model can be built after it is sent."""
+        self.response = _ResponseSnapshot(self.response)
+        return self
+
+    @property
+    def content(self):
+        return getattr(self.response, 'content', None)
+
     def _mask_credentials(self, content, content_type, char_set):
         """A JSON or form-encoded body with its sensitive values masked; content itself when it has none."""
         pattern = _sensitive_key_pattern()
@@ -322,8 +414,8 @@ class ResponseModelFactory:
             # Any content type: HttpResponse(json.dumps(...)) is sent as text/html.
             elif text.startswith(('{', '[')):
                 parsed = json.loads(text)
-                masked = _mask_json(parsed, pattern)
-                if masked == parsed:
+                masked = _mask_json(parsed, _KeyMemo(pattern))
+                if masked is parsed:
                     return content
                 masked = json.dumps(masked, ensure_ascii=SilkyConfig().SILKY_JSON_ENSURE_ASCII)
             else:
@@ -374,6 +466,11 @@ class ResponseModelFactory:
         return body, content
 
     def construct_response_model(self):
+        silky_response = self.build_response_model()
+        silky_response.save()
+        return silky_response
+
+    def build_response_model(self):
         assert self.request, "Can't construct a response model if there is no request model"
         Logger.debug(
             'Creating response model for request model with pk %s'
@@ -401,5 +498,4 @@ class ResponseModelFactory:
         except TypeError:
             raw_body = base64.b64encode(content.encode('utf-8'))
         silky_response.raw_body = raw_body.decode('ascii')
-        silky_response.save()
         return silky_response

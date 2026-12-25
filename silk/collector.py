@@ -7,10 +7,10 @@ import unicodedata
 from io import StringIO
 from threading import local
 
-from silk import models
 from silk.config import SilkyConfig
-from silk.errors import SilkInternalInconsistency, SilkNotConfigured
+from silk.errors import SilkNotConfigured
 from silk.models import _time_taken
+from silk.recorder import Recording
 from silk.singleton import Singleton
 
 TYP_SILK_QUERIES = 'silk_queries'
@@ -75,6 +75,7 @@ class DataCollector(metaclass=Singleton):
         self.local.explained = set()
         self.stop_python_profiler()
         self.local.pythonprofiler = None
+        self.local.request_factory = None
 
     @property
     def outer_stack(self):
@@ -166,7 +167,27 @@ class DataCollector(metaclass=Singleton):
         if getattr(self.local, 'pythonprofiler', None):
             self.local.pythonprofiler.disable()
 
-    def finalise(self):
+    def finalise(self, save=True):
+        """Finish the recording of this request. With save=False its rows are left to the caller, see recording()."""
+        self._finish_python_profiler()
+        if save:
+            if self.queries:
+                self.request.num_sql_queries = len(self.queries)
+                self.request.save(update_fields=['num_sql_queries'])
+            self.recording().save_queries_and_profiles()
+        self._record_meta_profiling()
+
+    def recording(self, response_factory=None):
+        """What was collected, detached from this thread's state."""
+        return Recording(
+            self.request,
+            request_factory=self.local.request_factory,
+            response_factory=response_factory,
+            queries=self.queries,
+            profiles=list(self.profiles.values()),
+        )
+
+    def _finish_python_profiler(self):
         if getattr(self.local, 'pythonprofiler', None):
             s = StringIO()
             ps = pstats.Stats(self.local.pythonprofiler, stream=s).sort_stats('cumulative')
@@ -182,53 +203,6 @@ class DataCollector(metaclass=Singleton):
                 with self.request.prof_file.storage.open(file_name, 'w+b') as f:
                     marshal.dump(ps.stats, f)
                 self.request.prof_file = f.name
-
-        sql_queries = []
-        for identifier, query in self.queries.items():
-            query['identifier'] = identifier
-            sql_query = models.SQLQuery(**{k: v for k, v in query.items() if k != 'model'})
-            sql_queries += [sql_query]
-
-        if sql_queries:
-            models.SQLQuery.objects.bulk_create(sql_queries)
-        if any(profile.get(TYP_QUERIES) for profile in self.profiles.values()):
-            self._attach_models(sql_queries)
-
-        for profile in self.profiles.values():
-            profile_query_models = []
-            if TYP_QUERIES in profile:
-                profile_queries = profile[TYP_QUERIES]
-                del profile[TYP_QUERIES]
-                for query_temp_id in profile_queries:
-                    try:
-                        query = self.queries[query_temp_id]
-                        try:
-                            profile_query_models.append(query['model'])
-                        except KeyError:
-                            raise SilkInternalInconsistency(
-                                'Profile references a query dictionary that has not '
-                                'been converted into a Django model. This should '
-                                'never happen, please file a bug report'
-                            )
-                    except KeyError:
-                        raise SilkInternalInconsistency(
-                            'Profile references a query temp_id that does not exist. '
-                            'This should never happen, please file a bug report'
-                        )
-            profile = models.Profile.objects.create(**profile)
-            if profile_query_models:
-                profile.queries.set(profile_query_models)
-        self._record_meta_profiling()
-
-    def _attach_models(self, sql_queries):
-        """Give each query dict its saved row, which profiles link to."""
-        if not all(q.pk for q in sql_queries):
-            # Backends that do not return the ids of a bulk insert, such as MySQL.
-            sql_queries = models.SQLQuery.objects.filter(request=self.request).only('pk', 'identifier')
-        for sql_query in sql_queries:
-            query = self.queries.get(sql_query.identifier)
-            if query:
-                query['model'] = sql_query
 
     def register_silk_query(self, *args):
         self.register_objects(TYP_SILK_QUERIES, *args)

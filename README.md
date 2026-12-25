@@ -273,8 +273,8 @@ To keep only requests whose response matched given status codes (for example, se
 SILKY_INTERCEPT_STATUS_CODES = {500, 501}  # default None records every status
 ```
 
-The status code is only known once the response is ready, so Silk still records each request
-and then discards it if the status code is not in the set.
+The status code is only known once the response is ready, so Silk still collects data for each request,
+but writes nothing to the database if the status code is not in the set.
 
 To stop recording particular paths entirely:
 
@@ -285,12 +285,22 @@ SILKY_IGNORE_PATHS = ['/healthz', '/readyz']
 Entries are matched exactly against `request.path_info`, i.e. without any `SCRIPT_NAME` prefix.
 Silk's own views are always ignored.
 
+### When recordings are saved
+
+The same worker saves a recording once the server has sent the response, in a few `INSERT`s. The client does not wait for it, but the worker is busy for that long before it takes the next request. A recording that is not saved yet is lost when the process is killed.
+
+Requests handled inside an open transaction, which includes every `TestCase`, and streamed responses are saved before the response is returned.
+
+Silk no longer writes a row when a request starts. During the request `DataCollector().request.pk` is valid, but the row does not exist yet.
+
 ### Garbage collection
 
 ```python
 SILKY_MAX_RECORDED_REQUESTS = 10_000
 SILKY_MAX_RECORDED_REQUESTS_CHECK_PERCENT = 10  # GC runs on 10 % of requests
 ```
+
+Each automatic run deletes at most 100 requests, or twice what arrives between two runs if that is more, so lowering the cap on a large table takes effect gradually. `silk_request_garbage_collect` deletes everything over the cap at once.
 
 Garbage collection also deletes the `.prof` files of the requests it removes, through the configured profiler storage, while `SILKY_PYTHON_PROFILER_BINARY` is on. Files written before you turned it off are left in place.
 

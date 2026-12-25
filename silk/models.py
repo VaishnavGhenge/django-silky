@@ -24,6 +24,7 @@ from django.db.models import (
     Sum,
     TextField,
 )
+from django.db.models.signals import post_delete, pre_delete
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 
@@ -57,6 +58,19 @@ def _delete_files(storage, names):
             storage.delete(name)
         except Exception:
             Logger.debug('Could not delete profiler file %s', name, exc_info=True)
+
+
+def _only_silk_uses_its_tables():
+    """Whether deleting rows directly equals a cascade: no relations from the project, no delete signals to send."""
+    silk_models = (Request, Response, SQLQuery, Profile)
+    links = Profile.queries.through
+    return not any(
+        signal.has_listeners(model) for signal in (pre_delete, post_delete) for model in (*silk_models, links)
+    ) and all(
+        relation.related_model in (*silk_models, links)
+        for model in silk_models for relation in model._meta.get_fields(include_hidden=True)
+        if relation.auto_created and not relation.concrete
+    )
 
 
 # Seperated out so can use in tests w/o models
@@ -109,6 +123,10 @@ class Request(models.Model):
     pyprofile = TextField(blank=True, default='')
     # Callable storage keeps migrations stable across project STORAGES settings.
     prof_file = FileField(max_length=300, blank=True, storage=get_silk_storage)
+
+    # Most requests one automatic garbage collection deletes. It runs in a web
+    # worker, so a large backlog is spread over many requests.
+    TRIM_LIMIT = 100
 
     # Useful method to create shortened copies of strings without losing start and end context
     # Used to ensure path and view_name don't exceed 190 characters
@@ -168,15 +186,15 @@ class Request(models.Model):
         return self.headers.get('content-type', None)
 
     @classmethod
-    def garbage_collect(cls, force=False, keep_pk=None):
+    def garbage_collect(cls, force=False, keep_pk=None, recorded=1):
         """ Remove Request/Responses according to SILKY_GARBAGE_COLLECT_MODE.
 
         'count' (default) keeps the newest SILKY_MAX_RECORDED_REQUESTS rows,
         'time' keeps rows from the last SILKY_MAX_RECORDED_TIME minutes, and
         'both' applies each strategy. Time-based collection is deterministic;
         the SILKY_MAX_RECORDED_REQUESTS_CHECK_PERCENT sampling only applies to
-        count-based collection. The row keep_pk (the request being recorded)
-        is never deleted. Note that multiple in-flight requests may call this
+        count-based collection, once for each of the *recorded* requests saved
+        together. The row keep_pk (the request being recorded) is never deleted. Note that multiple in-flight requests may call this
         at once causing a double collection. """
         mode = SilkyConfig().SILKY_GARBAGE_COLLECT_MODE
         if mode not in GARBAGE_COLLECT_MODES:
@@ -189,19 +207,22 @@ class Request(models.Model):
             mode = 'count'
 
         if mode in ('time', 'both'):
-            cls._garbage_collect_by_time(keep_pk)
+            cls._garbage_collect_by_time(keep_pk, None if force else max(cls.TRIM_LIMIT, 2 * recorded))
 
         if mode in ('count', 'both'):
             check_percent = SilkyConfig().SILKY_MAX_RECORDED_REQUESTS_CHECK_PERCENT
             check_percent /= 100.0
-            if check_percent < random.random() and not force:
+            chance = check_percent if recorded == 1 else 1 - (1 - min(check_percent, 1)) ** recorded
+            if chance < random.random() and not force:
                 return
             # A forced run (command, settings page) is an explicit "keep N", so
             # it leaves no headroom for requests recorded before the next run.
-            cls._garbage_collect_by_count(0 if force else check_percent, keep_pk)
+            # Twice what arrives between two runs, so the table shrinks to its cap over a few runs.
+            limit = None if force else max(cls.TRIM_LIMIT, 2 * recorded, int(2 / check_percent) if check_percent else 0)
+            cls._garbage_collect_by_count(0 if force else check_percent, keep_pk, limit)
 
     @classmethod
-    def _garbage_collect_by_count(cls, check_percent, keep_pk=None):
+    def _garbage_collect_by_count(cls, check_percent, keep_pk=None, limit=None):
         max_requests = max(SilkyConfig().SILKY_MAX_RECORDED_REQUESTS or 0, 0)
         target_count = max_requests
 
@@ -215,7 +236,7 @@ class Request(models.Model):
 
         candidates = cls.objects.exclude(pk=keep_pk) if keep_pk is not None else cls.objects.all()
         if target_count == 0:
-            cls._delete_requests(candidates)
+            cls._delete_requests(candidates, limit)
             return
 
         try:
@@ -228,10 +249,10 @@ class Request(models.Model):
         except IndexError:
             return
 
-        cls._delete_requests(candidates.filter(start_time__lte=time_cutoff))
+        cls._delete_requests(candidates.filter(start_time__lte=time_cutoff), limit)
 
     @classmethod
-    def _garbage_collect_by_time(cls, keep_pk=None):
+    def _garbage_collect_by_time(cls, keep_pk=None, limit=None):
         max_time = SilkyConfig().SILKY_MAX_RECORDED_TIME
         # A negative window would put the cutoff in the future and delete
         # every row, so treat it as disabled alongside None/0.
@@ -241,15 +262,20 @@ class Request(models.Model):
         candidates = cls.objects.filter(start_time__lt=cutoff)
         if keep_pk is not None:
             candidates = candidates.exclude(pk=keep_pk)
-        cls._delete_requests(candidates)
+        cls._delete_requests(candidates, limit)
 
     @classmethod
-    def _delete_requests(cls, queryset):
-        """Delete the requests and, once the deletion commits, their .prof files."""
+    def _delete_requests(cls, queryset, limit=None):
+        """Delete the requests, the *limit* oldest if given, and, once that commits, their .prof files."""
+        if limit is not None:
+            queryset = cls.objects.filter(pk__in=list(queryset.order_by('start_time').values_list('pk', flat=True)[:limit]))
         prof_files = []
         if SilkyConfig().SILKY_PYTHON_PROFILER_BINARY:
             prof_files = list(queryset.exclude(prof_file='').values_list('prof_file', flat=True))
-        queryset.delete()
+        if _only_silk_uses_its_tables():
+            cls._delete_directly(queryset)
+        else:
+            queryset.delete()
         if prof_files:
             storage = cls._meta.get_field('prof_file').storage
             transaction.on_commit(
@@ -257,7 +283,24 @@ class Request(models.Model):
                 using=router.db_for_write(cls),
             )
 
-    def save(self, *args, **kwargs):
+    @classmethod
+    def _delete_directly(cls, queryset):
+        """queryset.delete() without loading the id of every query to delete."""
+        using = router.db_for_write(cls)
+        ids = list(queryset.values_list('pk', flat=True))
+        links = Profile.queries.through._base_manager.using(using)
+        for start in range(0, len(ids), 500):
+            part = ids[start:start + 500]
+            with transaction.atomic(using=using):
+                for rows in (
+                    links.filter(profile__request__in=part),
+                    links.filter(sqlquery__request__in=part),
+                    *(model._base_manager.using(using).filter(request__in=part) for model in (Profile, SQLQuery, Response)),
+                    cls._base_manager.using(using).filter(pk__in=part),
+                ):
+                    rows._raw_delete(using)
+
+    def prepare_save(self):
         # sometimes django requests return the body as 'None'
         if self.raw_body is None:
             self.raw_body = ''
@@ -276,6 +319,8 @@ class Request(models.Model):
         if self.view_name and len(self.view_name) > 190:
             self.view_name = self._shorten(self.view_name)
 
+    def save(self, *args, **kwargs):
+        self.prepare_save()
         adding = self._state.adding
         super().save(*args, **kwargs)
         # Collect once per recorded request, when its row is created; the
