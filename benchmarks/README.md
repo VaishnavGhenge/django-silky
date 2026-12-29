@@ -1,5 +1,7 @@
 # UI benchmarks
 
+Looking for what Silk costs your app while it records? See [overhead](overhead/README.md).
+
 Two scripts measure the Silk UI so each phase of the redesign can be compared
 against the old interface on the same data.
 
