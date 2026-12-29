@@ -295,7 +295,7 @@ class TestSilkErrorsStayInSilk(RecordingTestCase):
         self.assertFalse(Request.objects.exists())
 
     def test_request_model_creation_error(self):
-        with patch.object(RequestModelFactory, 'construct_request_model', side_effect=DatabaseError('down')), \
+        with patch.object(RequestModelFactory, 'start_request_model', side_effect=DatabaseError('down')), \
                 self.assertLogs('silk.middleware', logging.ERROR):
             response = self.call(ok_view)
         self.assertEqual(response.status_code, 200)

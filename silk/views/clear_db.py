@@ -8,7 +8,7 @@ from django.views.generic import View
 
 from silk.auth import login_possibly_required, permissions_possibly_required
 from silk.config import SilkyConfig
-from silk.models import Profile, Request, Response, SQLQuery
+from silk.models import Profile, Request, Response, SharedText, SQLQuery
 from silk.utils import aggregate_cache, prefs
 from silk.utils.data_deletion import delete_model
 from silk.utils.insights import app_frame
@@ -64,7 +64,10 @@ def _recording_context():
 
 def _data_context():
     oldest = Request.objects.order_by('start_time').values_list('start_time', flat=True).first()
-    tb = SQLQuery.objects.exclude(code_location='').values_list('traceback', flat=True).first()
+    tb = SQLQuery.objects.rows().exclude(code_location='').values_list('traceback', flat=True).first()
+    if tb is None:
+        stack = SharedText.objects.filter(label__contains=':').first()
+        tb = stack and stack.text
     return {'data': {'requests': Request.objects.count(), 'profiles': Profile.objects.count(), 'oldest': oldest},
             'sample_frame': app_frame(tb) if tb else None}
 

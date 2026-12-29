@@ -32,11 +32,23 @@ def _queries_for(model):
 
     link = 'profiles' if model is Profile else 'request'
     return (
-        SQLQuery.objects
+        SQLQuery.objects.rows()
         .filter(**{link: OuterRef('pk')})
         .order_by()
         .values(link)
     )
+
+
+def _only_rows(model):
+    """Whether the queries of *model* are always rows. Those linked to a profile block are."""
+    from silk.models import Profile
+    return model is Profile
+
+
+def _packed(field, output_field):
+    """A total that the outer request's QueryPack holds, NULL without a pack."""
+    from silk.models import QueryPack
+    return Subquery(QueryPack.objects.filter(request=OuterRef('pk')).values(field)[:1], output_field=output_field)
 
 
 def num_queries_expr(model):
@@ -46,7 +58,8 @@ def num_queries_expr(model):
     under the old LEFT JOIN + COUNT, which counted them as zero.
     """
     subquery = _queries_for(model).annotate(c=Count('pk')).values('c')[:1]
-    return Coalesce(Subquery(subquery, output_field=IntegerField()), 0)
+    rows = Coalesce(Subquery(subquery, output_field=IntegerField()), 0)
+    return rows if _only_rows(model) else rows + Coalesce(_packed('n', IntegerField()), 0)
 
 
 def db_time_expr(model):
@@ -56,14 +69,19 @@ def db_time_expr(model):
     ``db_time__gte=0`` keeps excluding them.
     """
     subquery = _queries_for(model).annotate(t=Sum('time_taken')).values('t')[:1]
-    return Subquery(subquery, output_field=FloatField())
+    rows = Subquery(subquery, output_field=FloatField())
+    if _only_rows(model):
+        return rows
+    packed = _packed('ms', FloatField())
+    return Coalesce(rows + packed, rows, packed)
 
 
 def n_plus_one_request_ids(repeat_min, request_ids=None):
     """``request_id`` of each request in which one query shape ran *repeat_min* or more times.
 
-    This is the one definition of an N+1 request: the filter, the counts, the
-    quick view, the list badges and the Summary all use it. It groups
+    Only for queries stored as rows; n_plus_one_pack_ids is the same for packs.
+    Together they are the one definition of an N+1 request: the filter, the counts,
+    the quick view, the list badges and the Summary all use them. It groups
     silk_sqlquery on (request_id, pattern_hash), read from the index migration
     0010 adds, and never groups a Request row. A request can appear once per
     repeating shape, which ``pk__in`` does not mind.
@@ -71,7 +89,7 @@ def n_plus_one_request_ids(repeat_min, request_ids=None):
     from silk.models import SQLQuery
 
     # Rows from older writers have no pattern_hash; they must not group as one shape.
-    queries = SQLQuery.objects.filter(request__isnull=False).exclude(pattern_hash='').order_by()
+    queries = SQLQuery.objects.rows().filter(request__isnull=False).exclude(pattern_hash='').order_by()
     if request_ids is not None:
         queries = queries.filter(request_id__in=request_ids)
     return (
@@ -82,6 +100,25 @@ def n_plus_one_request_ids(repeat_min, request_ids=None):
     )
 
 
+def n_plus_one_pack_ids(repeat_min, request_ids=None):
+    """n_plus_one_request_ids for requests whose queries are packed: the count is a column there."""
+    from silk.models import QueryPack
+
+    packs = QueryPack.objects.filter(repeats__gte=repeat_min).order_by()
+    if request_ids is not None:
+        packs = packs.filter(request_id__in=request_ids)
+    return packs.values('request_id')
+
+
+def n_plus_one_ids(repeat_min, request_ids=None):
+    """Ids, as strings, of the N+1 requests in either layout."""
+    # No DISTINCT: MySQL 8 can answer it with a loose index scan on
+    # silk_sqlq_pattern_req_idx that returns no rows. The set dedupes.
+    return {str(pk) for find in (n_plus_one_request_ids, n_plus_one_pack_ids)
+            for pk in find(repeat_min, request_ids).values_list('request_id', flat=True)}
+
+
 def n_plus_one_q(repeat_min):
     """Q for Request rows that are N+1 requests (see n_plus_one_request_ids)."""
-    return Q(pk__in=Subquery(n_plus_one_request_ids(repeat_min)))
+    return (Q(pk__in=Subquery(n_plus_one_request_ids(repeat_min)))
+            | Q(pk__in=Subquery(n_plus_one_pack_ids(repeat_min))))

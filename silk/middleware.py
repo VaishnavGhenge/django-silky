@@ -4,13 +4,12 @@ import threading
 from collections.abc import Iterable
 
 from django.conf import settings
-from django.db import DatabaseError, router, transaction
 from django.db.models.sql.compiler import SQLCompiler
-from django.urls import NoReverseMatch, reverse
+from django.urls import NoReverseMatch, Resolver404, resolve, reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from silk import models
+from silk import recorder
 from silk.collector import DataCollector
 from silk.config import SilkyConfig
 from silk.errors import SilkNotConfigured
@@ -156,7 +155,14 @@ class SilkyMiddleware:
             # after refreshing the page.
             request.silk_filters = {}
 
-            response = self.get_response(request)
+            try:
+                response = self.get_response(request)
+            except BaseException:
+                # Rare: Django turns exceptions into responses before they get
+                # here, except with DEBUG_PROPAGATE_EXCEPTIONS and for
+                # SystemExit, which gunicorn raises in a worker that timed out.
+                self._record_without_response(request)
+                raise
 
             return self.process_response(request, response)
         finally:
@@ -223,66 +229,71 @@ class SilkyMiddleware:
             if silky_config.SILKY_PYTHON_PROFILER_FUNC:
                 should_profile = silky_config.SILKY_PYTHON_PROFILER_FUNC(request)
 
-            # A savepoint keeps a failed INSERT or GC DELETE from aborting a host
-            # transaction that is already open, and rolls back the row if
-            # anything after it fails.
-            with transaction.atomic(using=router.db_for_write(models.Request)):
-                request_model = RequestModelFactory(request).construct_request_model()
-                DataCollector().configure(request_model, should_profile=should_profile)
+            request_factory = RequestModelFactory(request)
+            DataCollector().configure(request_factory.start_request_model(), should_profile=should_profile)
+            DataCollector().local.request_factory = request_factory
         except Exception:
             Logger.exception('Silk could not start recording %s', request.path)
             DataCollector().clear()
             return
         request.silk_is_intercepted = True
 
+    def _view_name(self, request):
+        match = getattr(request, 'resolver_match', None)
+        if match is not None:
+            return match.view_name
+        # Unset for a 404, and when a middleware answered instead of the view.
+        try:
+            return resolve(request.path_info).view_name
+        except Resolver404:
+            return None
+
     def _process_response(self, request, response):
-        # Use a context manager instead of a decorator so db_for_write is evaluated at runtime,
-        # which is important for dynamic database configurations (e.g., multitenancy).
-        with transaction.atomic(using=router.db_for_write(models.SQLQuery)):
-            Logger.debug('Process response')
-            with silk_meta_profiler():
-                collector = DataCollector()
-                collector.stop_python_profiler()
-                silk_request = collector.request
-                # The request record is created before the status code is known,
-                # so discard it here if it doesn't match SILKY_INTERCEPT_STATUS_CODES.
-                if silk_request and not _should_record_response(response):
-                    # The record may not have been saved yet, so delete by pk (0 or 1 rows).
-                    models.Request.objects.filter(pk=silk_request.pk).delete()
-                    silk_request = None
-                elif silk_request:
-                    ResponseModelFactory(response).construct_response_model()
-                    silk_request.end_time = timezone.now()
-                    collector.finalise()
-                else:
-                    Logger.error(
-                        'No request model was available when processing response. '
-                        'Did something go wrong in process_request/process_view?'
-                        '\n' + str(request) + '\n\n' + str(response)
-                    )
-            # Need to save the data outside the silk_meta_profiler
-            # Otherwise the  meta time collected in the context manager
-            # is not taken in account
-            if silk_request:
-                silk_request.save()
-            Logger.debug('Process response done.')
+        Logger.debug('Process response')
+        recording = None
+        with silk_meta_profiler():
+            collector = DataCollector()
+            collector.stop_python_profiler()
+            silk_request = collector.request
+            if silk_request is None:
+                Logger.error(
+                    'No request model was available when processing response. '
+                    'Did something go wrong in process_request/process_view?'
+                    '\n' + str(request) + '\n\n' + str(response)
+                )
+            elif _should_record_response(response):
+                silk_request.end_time = timezone.now()
+                if silk_request._state.adding:
+                    silk_request.view_name = self._view_name(request)
+                response_factory = ResponseModelFactory(response).snapshot()
+                collector.finalise(save=False)
+                recording = collector.recording(response_factory)
+            elif not silk_request._state.adding:
+                silk_request.delete()
+        # Outside silk_meta_profiler, which adds its time to the request when it exits.
+        if recording:
+            recorder.submit(recording, response)
+        Logger.debug('Process response done.')
 
     def process_response(self, request, response):
-        max_attempts = 2
-        attempts = 1
         if getattr(request, 'silk_is_intercepted', False):
-            while attempts <= max_attempts:
-                if attempts > 1:
-                    Logger.debug('Retrying _process_response; attempt %s' % attempts)
-                try:
-                    self._process_response(request, response)
-                    break
-                except (AttributeError, DatabaseError):
-                    if attempts >= max_attempts:
-                        Logger.warning('Exhausted _process_response attempts; not processing request')
-                        break
-                except Exception:
-                    Logger.exception('Silk could not record the response for %s', request.path)
-                    break
-                attempts += 1
+            try:
+                self._process_response(request, response)
+            except Exception:
+                Logger.exception('Silk could not record the response for %s', request.path)
         return response
+
+    def _record_without_response(self, request):
+        """Keep the row of a request that ended in an exception instead of a response."""
+        try:
+            collector = DataCollector()
+            if collector.request is None or not collector.request._state.adding:
+                return
+            collector.stop_python_profiler()
+            collector.request.view_name = self._view_name(request)
+            recorder.save(recorder.Recording(collector.request, request_factory=collector.local.request_factory))
+        except Exception:
+            Logger.exception('Silk could not record %s', request.path)
+
+
+DataCollector.middleware_code = SilkyMiddleware.__call__.__code__

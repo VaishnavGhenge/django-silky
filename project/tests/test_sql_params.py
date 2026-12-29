@@ -52,6 +52,7 @@ class RecordingMixin:
             with silky(**overrides), silk_sql_installed():
                 fn()
             DataCollector().finalise()
+            req.save()  # as the middleware does
         finally:
             DataCollector().clear()
         return req, list(SQLQuery.objects.filter(request=req).order_by('identifier'))

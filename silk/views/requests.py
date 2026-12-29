@@ -21,8 +21,8 @@ from silk.request_filters import (
 from silk.utils import aggregate_cache, prefs, quick_views
 from silk.utils.aggregation import (
     db_time_expr,
+    n_plus_one_ids,
     n_plus_one_q,
-    n_plus_one_request_ids,
 )
 from silk.utils.pagination import clean_per_page, get_page
 
@@ -358,10 +358,9 @@ class RequestsView(View):
                 r.has_n1 = True
             has_n1_on_page = True
         elif page_request_ids:
-            n1_request_ids = set(n_plus_one_request_ids(th['n1_min'], page_request_ids)
-                                 .values_list('request_id', flat=True))
+            n1_request_ids = n_plus_one_ids(th['n1_min'], page_request_ids)
             for r in page_obj.object_list:
-                r.has_n1 = r.pk in n1_request_ids
+                r.has_n1 = str(r.pk) in n1_request_ids
             has_n1_on_page = bool(n1_request_ids)
 
         # Time bar (square-root scale so fast requests stay visible) and speed tier per row.

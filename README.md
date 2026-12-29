@@ -34,6 +34,26 @@ It records the same data as django-silk (requests and responses, SQL queries, co
 
 ---
 
+## How much it slows your app down
+
+Silk records every request, so its own cost matters. Since 1.9.0 it handles over 3 times the requests django-silk does with recording on, and is about as light as commercial monitoring agents.
+
+| With recording on | Requests per second | Added wait, page with 241 queries | Stored for that page |
+|---|---:|---:|---:|
+| No tool | 287 | | |
+| Four commercial monitoring agents | 192 to 239 | 8 to 19 ms | |
+| **django-silky 1.9.0** | **220** | **3 ms** | **3 KB** |
+| OpenTelemetry | 219 | 9 ms | |
+| django-debug-toolbar 9.0 | 146 | 23 ms | |
+| django-silky 1.8.2 | 63 | 147 ms | 436 KB |
+| django-silk 5.6 | 63 | 120 ms | 395 KB |
+
+Two things are still slower than in the monitoring agents. The median response under load is 20 ms, against 13 to 17 ms for them and 11 ms with no tool. A 230 KB JSON response costs 3.3 ms of CPU, against less than 0.5 ms, because Silk masks and stores the body.
+
+Medians of 3 rounds on an Apple M4 with PostgreSQL, a small demo shop, and every request recorded. Your app will give other numbers: [run it yourself](benchmarks/overhead/README.md).
+
+---
+
 ## Screenshots
 
 <table>
@@ -152,7 +172,7 @@ Where static files are not served by `runserver`, run `python manage.py collects
 
 ### Request Inspection
 
-Silk's middleware records every HTTP request and response: method, status code, path, timing, SQL query count, headers and bodies. The Requests page filters them with chips (method, status class, slow, N+1, time range, query count) and a search box, and opens each request in a side panel beside the list. Each request shows how its time splits between SQL and Python, how it compares with the endpoint's usual time and query count, and any repeated queries, with whether they are an N+1 or a plain duplicate and the likely fix.
+Silk's middleware records every HTTP request and response: method, status code, path, timing, SQL query count, headers and bodies. The Requests page filters them with chips (method, status class, slow, N+1, time range, query count) and a search box, and opens each request in a side panel beside the list. Each request shows how its time splits between SQL and Python, how it compares with the endpoint's usual time and query count, and any repeated queries, with whether they are an N+1 or a plain duplicate and the likely fix. A query run from a template, a Django REST framework serializer or a Django Ninja schema is traced to the template line or the field that caused it.
 
 ### SQL Inspection
 
@@ -273,8 +293,8 @@ To keep only requests whose response matched given status codes (for example, se
 SILKY_INTERCEPT_STATUS_CODES = {500, 501}  # default None records every status
 ```
 
-The status code is only known once the response is ready, so Silk still records each request
-and then discards it if the status code is not in the set.
+The status code is only known once the response is ready, so Silk still collects data for each request,
+but writes nothing to the database if the status code is not in the set.
 
 To stop recording particular paths entirely:
 
@@ -285,12 +305,22 @@ SILKY_IGNORE_PATHS = ['/healthz', '/readyz']
 Entries are matched exactly against `request.path_info`, i.e. without any `SCRIPT_NAME` prefix.
 Silk's own views are always ignored.
 
+### When recordings are saved
+
+The same worker saves a recording once the server has sent the response, in a few `INSERT`s. The client does not wait for it, but the worker is busy for that long before it takes the next request. A recording that is not saved yet is lost when the process is killed.
+
+Requests handled inside an open transaction, which includes every `TestCase`, and streamed responses are saved before the response is returned.
+
+Silk no longer writes a row when a request starts. During the request `DataCollector().request.pk` is valid, but the row does not exist yet.
+
 ### Garbage collection
 
 ```python
 SILKY_MAX_RECORDED_REQUESTS = 10_000
 SILKY_MAX_RECORDED_REQUESTS_CHECK_PERCENT = 10  # GC runs on 10 % of requests
 ```
+
+Each automatic run deletes at most 100 requests, or twice what arrives between two runs if that is more, so lowering the cap on a large table takes effect gradually. `silk_request_garbage_collect` deletes everything over the cap at once.
 
 Garbage collection also deletes the `.prof` files of the requests it removes, through the configured profiler storage, while `SILKY_PYTHON_PROFILER_BINARY` is on. Files written before you turned it off are left in place.
 
@@ -324,7 +354,7 @@ python manage.py silk_clear_request_log
 
 ### Query analysis
 
-Silk runs `EXPLAIN` after each recorded `SELECT` and stores the plan with the query. Writes are never explained, failed queries are not explained, and inside a transaction the `EXPLAIN` runs in a savepoint so an error cannot abort your transaction. Each plan is one extra statement per recorded query, or three inside a transaction (SAVEPOINT, EXPLAIN, RELEASE); turn it off if you don't need plans:
+Silk runs `EXPLAIN` after the first `SELECT` of each shape (the same SQL, whatever its values) in a request and stores the plan with that query; its repeats show the same plan, marked as such. Writes are never explained, failed queries are not explained, and inside a transaction the `EXPLAIN` runs in a savepoint so an error cannot abort your transaction. Each plan is one extra statement, or three inside a transaction (SAVEPOINT, EXPLAIN, RELEASE); turn it off if you don't need plans:
 
 ```python
 SILKY_EXPLAIN_QUERIES = False  # default True
@@ -371,6 +401,25 @@ SILKY_STORE_SQL_PARAMS = False  # default True
 With this off, the UI shows the template with `%s` placeholders, no query is passed to `EXPLAIN` (its plan could quote the values), and a query repeated in one request is reported as a possible N+1 rather than a duplicate, because Silk cannot tell whether the values were the same.
 
 Queries recorded before the upgrade to parameter storage keep the text they were stored with, values filled in and unmasked.
+
+### How queries are stored
+
+All SQL queries of a request are stored as one compressed row, and each distinct SQL template, stack and plan is stored once and shared by every request that has it. Bodies and headers are compressed too. `request.queries` and `SQLQuery.objects` still return `SQLQuery` objects with `query`, `params`, `traceback` and the other fields, with these limits:
+
+- Queries stored this way cannot be changed one by one: `save()`, `update()` and deleting some of a request's queries raise `NotSupportedError`.
+- Filters and aggregates over all requests (`SQLQuery.objects.filter(query__contains=...)`) read every request's queries in Python. Filter by request when you can.
+- `annotate()`, `union()` and regex filters on them raise `NotSupportedError`. Work on the list instead.
+- Lookups that start from another model, such as `Request.objects.filter(queries__time_taken__gt=100)`, and raw SQL on `silk_sqlquery` do not see them.
+
+Clearing Silk's data on the settings page or with `silk_clear_request_log` deletes the shared texts too. A server process checks at least once a minute that the texts it uses are still there and stores the missing ones again. A text that is gone, for instance after a `flush` in another process, is shown as "not stored any more", never as another query's text.
+
+A request in which a `silk_profile` block ran queries still gets one row per query, because the block links to them. To do that for every request:
+
+```python
+SILKY_COMPACT_QUERIES = False  # default True
+```
+
+Requests recorded before the upgrade stay as they are and show up next to new ones. To go back to an earlier version, run `python manage.py migrate silk 0012` first: it writes the compact data out as ordinary rows, which needs as much space as before.
 
 ### Custom profiler storage
 

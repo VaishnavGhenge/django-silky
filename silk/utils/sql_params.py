@@ -25,6 +25,7 @@ import re
 from django.utils.crypto import salted_hmac
 from django.utils.encoding import force_str
 
+from silk.utils.bounded_cache import BoundedCache
 from silk.utils.masking import MASK, sensitive_key_pattern
 
 _TOKEN = re.compile(r"""
@@ -58,6 +59,8 @@ _COLUMN_FIRST = {'REGEXP_LIKE'}
 _JSON_PATH = {'->', '->>', '#>', '#>>'}
 _PLACEHOLDER = re.compile(r'%s')
 _HMAC_SALT = 'silk.sql_params.masked'
+_SENSITIVE_POSITIONS = BoundedCache(2_000_000)
+_ENCODER = json.JSONEncoder(ensure_ascii=False)
 
 
 def _is_identifier(token):
@@ -213,6 +216,18 @@ def _masked(value):
     return {'masked': tag}
 
 
+def _sensitive_positions(sql, pattern):
+    """Indexes of the placeholders in *sql* that bind to a column whose name matches *pattern*."""
+    key = (sql, pattern.pattern)
+    positions = _SENSITIVE_POSITIONS.get(key)
+    if positions is None:
+        # A column can only match if its name appears somewhere in the SQL, so most queries skip parsing.
+        columns = placeholder_columns(sql) if pattern.search(sql) else ()
+        positions = tuple(i for i, column in enumerate(columns) if column and pattern.search(column))
+        _SENSITIVE_POSITIONS.put(key, positions, len(sql) + 200)
+    return positions
+
+
 def capture_params(sql, params):
     """(JSON list for SQLQuery.params, whether any value was masked) for *params* of *sql*.
 
@@ -220,16 +235,17 @@ def capture_params(sql, params):
     them from strings; everything else is stored as text. A value bound to a
     sensitive column is stored as {"masked": <8 hex chars of an HMAC of it>}.
     """
+    if not params:
+        return '[]', False
     values = [_encode(p) for p in params]
     masked = False
     pattern = sensitive_key_pattern()
-    # A column can only match if its name appears somewhere in the SQL, so most queries skip parsing.
-    if values and pattern and pattern.search(sql):
-        for index, column in enumerate(placeholder_columns(sql)):
-            if index < len(values) and column and values[index] is not None and pattern.search(column):
+    if pattern:
+        for index in _sensitive_positions(sql, pattern):
+            if index < len(values) and values[index] is not None:
                 values[index] = _masked(values[index])
                 masked = True
-    return json.dumps(values, ensure_ascii=False), masked
+    return _ENCODER.encode(values), masked
 
 
 def _literal(value):

@@ -1,4 +1,5 @@
 import re
+from functools import lru_cache
 
 from silk.config import SilkyConfig
 
@@ -17,8 +18,13 @@ def _as_regex(key):
 
 def sensitive_key_pattern(extra_keys=()):
     """Regex matching names listed in SILKY_SENSITIVE_KEYS (plus *extra_keys*), or None if there are none."""
+    return _pattern((*SilkyConfig().SILKY_SENSITIVE_KEYS, *extra_keys))
+
+
+@lru_cache(maxsize=16)
+def _pattern(keys):
     # An empty key would add an empty alternative that matches every name.
-    keys = [_as_regex(k) for k in (*SilkyConfig().SILKY_SENSITIVE_KEYS, *extra_keys) if k]
+    keys = [_as_regex(k) for k in keys if k]
     if not keys:
         return None
     return re.compile('|'.join(f'(?:{k})' for k in keys), re.I)

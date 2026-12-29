@@ -8,7 +8,7 @@ import math
 import statistics
 
 from silk.utils import aggregate_cache
-from silk.utils.aggregation import n_plus_one_request_ids
+from silk.utils.aggregation import n_plus_one_ids
 from silk.utils.fmt import fmt_ms
 from silk.utils.prefs import N1_MIN
 
@@ -32,12 +32,7 @@ def repeating_request_ids(repeat_min=REPEAT_MIN):
     bucket (silk.utils.aggregate_cache). Counts and filters should use
     n_plus_one_q instead, which needs no id set in Python.
     """
-    def compute():
-        # No DISTINCT: MySQL 8 can answer it with a loose index scan on
-        # silk_sqlq_pattern_req_idx that returns no rows. The set dedupes.
-        ids = n_plus_one_request_ids(repeat_min).values_list('request_id', flat=True)
-        return {str(pk) for pk in ids}
-    return aggregate_cache.cached('n1ids', (repeat_min,), compute)
+    return aggregate_cache.cached('n1ids', (repeat_min,), lambda: n_plus_one_ids(repeat_min))
 
 
 def load_rows(filters, repeat_min=REPEAT_MIN):

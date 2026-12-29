@@ -41,7 +41,7 @@
                 <a class="d-close" href="{{ hot_url }}" hx-get="{{ hot_url }}" hx-target="#split" hx-swap="outerHTML" hx-push-url="true" aria-label="Close" title="Close">
                     <svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-x"></use></svg></a>
             </div>
-            {% if d.func %}<div class="d-meta"><span>{% if d.func == 'template' %}Django template{% else %}{{ d.func }}(){% endif %}</span></div>{% endif %}
+            {% if d.func %}<div class="d-meta"><span>{% if d.func == 'template' %}Django template{% elif '.' in d.func %}{{ d.func }}{% else %}{{ d.func }}(){% endif %}</span></div>{% endif %}
             <div class="d-actions">
                 {% include "silk/inclusion/open_in_editor.html" with file=d.file line=d.line only %}
             </div>

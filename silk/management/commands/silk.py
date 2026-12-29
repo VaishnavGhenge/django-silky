@@ -328,9 +328,12 @@ class Command(BaseCommand):
             'ms': ms(q.time_taken), 'sql': self._sql(q, o['show_values']), 'called_from': location(app_frame(q.traceback)),
             'app_stack': [f"{f['file']}:{f['line']} {f['func']}" for f in parse_frames(q.traceback) if f['app']],
         }
+        source = q.plan_source()
+        if source and source.pk != q.pk:
+            out['plan_from_query_id'] = source.pk
         if o['show_values']:
-            out['plan'] = q.analysis
-        elif q.analysis:
+            out['plan'] = source and source.analysis
+        elif source:
             out['plan'] = 'Recorded, but it can quote values: pass --show-values to print it.'
         else:
             out['plan'] = None

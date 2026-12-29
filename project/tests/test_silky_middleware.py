@@ -139,7 +139,7 @@ class TestSqlWrapper(SimpleTestCase):
         # What follows the installation is stopped before it uses the database from these threads.
         with patch('silk.middleware.SQLCompiler', compiler), \
                 patch('silk.middleware._should_intercept', return_value=True), \
-                patch('silk.middleware.transaction.atomic', side_effect=RuntimeError('stop')), \
+                patch('silk.middleware.RequestModelFactory', side_effect=RuntimeError('stop')), \
                 self.assertLogs('silk.middleware', 'ERROR'):
             threads = [threading.Thread(target=middleware.process_request, args=(HttpRequest(),)) for _ in range(2)]
             for t in threads:

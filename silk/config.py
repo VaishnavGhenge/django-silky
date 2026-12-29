@@ -39,6 +39,7 @@ class SilkyConfig(metaclass=Singleton):
         'SILKY_EXPLAIN_FLAGS': None,
         'SILKY_SENSITIVE_KEYS': {'username', 'api', 'token', 'key', 'secret', 'password', 'signature'},
         'SILKY_STORE_SQL_PARAMS': True,
+        'SILKY_COMPACT_QUERIES': True,
         'SILKY_DELETE_PROFILES': False
     }
 

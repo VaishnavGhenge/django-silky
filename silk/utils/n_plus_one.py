@@ -1,6 +1,8 @@
 import hashlib
 import re
 
+from silk.utils.bounded_cache import BoundedCache
+
 # Only replace single-quoted string *literals* (values).
 # Double-quoted identifiers like "table"."column" are kept intact
 # so the fingerprint remains human-readable for grouping.
@@ -9,6 +11,7 @@ _RE_STRINGS = re.compile(r"'[^']*'")
 _RE_PLACEHOLDERS = re.compile(r'%s')
 _RE_NUMBERS = re.compile(r'\b\d+\b')
 _RE_WHITESPACE = re.compile(r'\s+')
+_HASHES = BoundedCache(2_000_000)
 
 
 def fingerprint_query(sql: str) -> str:
@@ -20,7 +23,9 @@ def fingerprint_query(sql: str) -> str:
 
 def pattern_hash(sql: str) -> str:
     """Stable id for a query's shape: SHA-1 of its fingerprint (values replaced by ?)."""
-    return hashlib.sha1(fingerprint_query(sql or '').encode('utf-8')).hexdigest()
+    sql = sql or ''
+    return _HASHES.get(sql) or _HASHES.put(
+        sql, hashlib.sha1(fingerprint_query(sql).encode('utf-8')).hexdigest(), len(sql) + 200)
 
 
 class NPlusOneGroup:
@@ -71,23 +76,18 @@ class RepeatedPatterns:
 
 
 def detect_n_plus_one_in_db(queries, threshold=3):
-    """detect_n_plus_one for a SQLQuery queryset, grouped by pattern_hash in the database.
+    """detect_n_plus_one for a SQLQuery queryset, by the stored pattern_hash.
 
-    Reads one row per repeated shape, its representative's SQL and the ids of
-    the flagged queries, instead of every query with its traceback.
+    Reads three small columns of each query, and only the SQL of one
+    representative per repeated shape, never a traceback.
     """
-    from django.db.models import Count, Min, Sum
-
-    queries = queries.exclude(pattern_hash='').order_by()
-    rows = list(
-        queries.values('pattern_hash')
-        .annotate(count=Count('pk'), total=Sum('time_taken'), first=Min('pk'))
-        .filter(count__gte=threshold)
-        .order_by('-count', 'first')
-    )
-    if not rows:
+    shapes = {}
+    for h, pk, ms in queries.exclude(pattern_hash='').order_by('pk').values_list('pattern_hash', 'pk', 'time_taken'):
+        shapes.setdefault(h, []).append((pk, ms or 0))
+    repeated = sorted((found for found in shapes.values() if len(found) >= threshold), key=len, reverse=True)
+    if not repeated:
         return RepeatedPatterns([], set())
-    reps = queries.model.objects.using(queries.db).only('pk', 'query', 'params', 'pattern_hash').in_bulk([r['first'] for r in rows])
-    groups = [RepeatedPattern(r['count'], r['total'] or 0, reps[r['first']]) for r in rows]
-    flagged = set(queries.filter(pattern_hash__in=[r['pattern_hash'] for r in rows]).values_list('pk', flat=True))
+    reps = queries.model.objects.using(queries.db).only('pk', 'query', 'params', 'pattern_hash').in_bulk([found[0][0] for found in repeated])
+    groups = [RepeatedPattern(len(found), sum(ms for _, ms in found), reps[found[0][0]]) for found in repeated]
+    flagged = {pk for found in repeated for pk, _ in found}
     return RepeatedPatterns(groups, flagged)
