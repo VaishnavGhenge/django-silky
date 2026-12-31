@@ -16,10 +16,10 @@ import sys
 import tempfile
 import time
 import urllib.request
+from datetime import date
 from pathlib import Path
 
 import psycopg
-
 import tools
 
 DATA = tools.HERE / '.data'
@@ -168,6 +168,35 @@ def report(results):
             print(f"| {tool} | {' | '.join(f'{value:.2f}' for value in extra)} |")
 
 
+def summary(results):
+    """results.json, which the website charts: medians over the rounds, with the commercial agents as one range."""
+    def median(tool, *keys):
+        values = []
+        for value in results[tool]:
+            for key in keys:
+                value = value[key]
+            values.append(value)
+        return statistics.median(values)
+
+    pages = list(results['none'][0]['pages'])
+    rows = {}
+    for tool in results:
+        rounds = [run['load']['rps'] for run in results[tool]]
+        row = {'rps': median(tool, 'load', 'rps'), 'rps_low': min(rounds), 'rps_high': max(rounds),
+               'median': median(tool, 'load', 'median'), 'p95': median(tool, 'load', 'p95')}
+        if tool != 'none':
+            for index, metric in enumerate(['wait', 'cpu', 'stored']):
+                if metric != 'stored' or tool in tools.SILK_SOURCES:
+                    row |= {f'{metric}.{p}': median(tool, 'pages', p, index) - median('none', 'pages', p, index) for p in pages}
+        rows[tool] = {key: [round(value, 2)] * 2 for key, value in row.items()}
+    agents = [rows.pop(tool) for tool in tools.AGENTS if tool in rows]
+    if agents:
+        rows['agents'] = {key: [min(a[key][0] for a in agents), max(a[key][1] for a in agents)] for key in agents[0]}
+    lines = ',\n'.join(f'  {json.dumps(tool)}: {json.dumps(rows[tool])}' for tool in tools.NAMES if tool in rows)
+    return (f'{{\n "date": "{date.today()}",\n "rounds": {len(results["none"])},\n "names": {json.dumps(tools.NAMES)},\n'
+            f' "tools": {{\n{lines}\n }}\n}}\n')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--rounds', type=int, default=3)
@@ -188,6 +217,8 @@ def main():
                 Path(DATA / 'results.json').write_text(json.dumps(results, indent=1))
             order = order[4:] + order[:4]  # so no tool always runs on a warmer or cooler machine
     report(results)
+    if 'none' in results:
+        (DATA / 'summary.json').write_text(summary(results))
 
 
 if __name__ == '__main__':

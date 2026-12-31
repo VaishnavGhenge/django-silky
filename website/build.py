@@ -4,10 +4,13 @@
     python website/build.py
     python -m http.server --directory _site
 """
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+from charts import chart
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / '_site'
@@ -17,8 +20,11 @@ NOT_PAGES = {'genindex.html', 'search.html'}
 
 def main():
     shutil.rmtree(SITE, ignore_errors=True)
+    home = SITE / 'index.html'
     static = ROOT / 'silk' / 'static' / 'silk'
     shutil.copytree(ROOT / 'website', SITE, ignore=shutil.ignore_patterns('*.py', '__pycache__'))
+    # <!-- chart: metric | caption --> in the landing page
+    home.write_text(re.sub(r'<!-- chart: (\S+) \| (.*?) -->', lambda m: chart(m[1], m[2], skip=['silky-previous']), home.read_text()))
     shutil.copytree(ROOT / 'docs' / 'images', SITE / 'img', dirs_exist_ok=True)
     shutil.copytree(static / 'fonts', SITE / 'fonts')
     shutil.copy(static / 'favicon-32x32.png', SITE / 'img')

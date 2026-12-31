@@ -17,8 +17,8 @@ django-silky is a fork of django-silk. Both record the same things, and you can 
 | Where queries come from | A stack trace per query | Lines of your code ranked by database time |
 | Comparing | No | Two requests, or two time ranges |
 | Terminal | Clean-up commands | Findings as JSON |
-| Extra wait, page with 241 queries | 120 ms (5.6) | 3 ms (1.9.0) |
-| Stored for that page | 395 KB | 3 KB |
+| Extra wait, page with 241 queries | 125 ms (5.6) | 3 ms (1.10.0) |
+| Stored for that page | 393 KB | 3 KB |
 
 Use django-silk if you want the original, maintained by Django Commons. Code that reads Silk's tables with raw SQL also [needs a change here](storage.md#read-recordings-from-your-own-code).
 
@@ -36,15 +36,6 @@ Tools such as Datadog, New Relic, Elastic APM and Sentry follow requests across 
 
 ## Overhead
 
-Measured with a small app that records every request, on one laptop:
+In our test app, django-silky 1.10.0 handled 209 requests a second with every request recorded. It was 212 with OpenTelemetry, 168 to 230 with four commercial agents, 137 with Django Debug Toolbar, 61 with django-silk, and 270 with no tool.
 
-| Tool | Requests per second | Extra wait, page with 241 queries |
-|---|---:|---:|
-| No tool | 287 | |
-| Four commercial agents | 192 to 239 | 8 to 19 ms |
-| **django-silky 1.9.0** | **220** | **3 ms** |
-| OpenTelemetry | 219 | 9 ms |
-| django-debug-toolbar 9.0 | 146 | 23 ms |
-| django-silk 5.6 | 63 | 120 ms |
-
-The page with 241 queries suits Silk, because its queries repeat. On a page with 40 different queries Silk added 1.4 ms, against 1.5 ms for OpenTelemetry. The [benchmark](https://github.com/VaishnavGhenge/django-silky/tree/main/benchmarks/overhead) has all results, the method, and what it doesn't show.
+[Benchmarks](benchmarks.md) has the results page by page, where Silk is slower than the others, and how we measured.

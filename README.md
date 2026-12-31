@@ -42,17 +42,17 @@ Silk records every request, so its own cost matters. Since 1.9.0 it handles over
 
 | With recording on | Requests per second | Added wait, page with 241 queries | Stored for that page |
 |---|---:|---:|---:|
-| No tool | 287 | | |
-| Four commercial monitoring agents | 192 to 239 | 8 to 19 ms | |
-| **django-silky 1.9.0** | **220** | **3 ms** | **3 KB** |
-| OpenTelemetry | 219 | 9 ms | |
-| django-debug-toolbar 9.0 | 146 | 23 ms | |
-| django-silky 1.8.2 | 63 | 147 ms | 436 KB |
-| django-silk 5.6 | 63 | 120 ms | 395 KB |
+| No tool | 270 | | |
+| Four commercial monitoring agents | 168 to 230 | 6 to 18 ms | |
+| **django-silky 1.10.0** | **209** | **3 ms** | **3 KB** |
+| OpenTelemetry | 212 | 11 ms | |
+| django-debug-toolbar 9.0 | 137 | 21 ms | |
+| django-silky 1.8.2 | 60 | 117 ms | 400 KB |
+| django-silk 5.6 | 61 | 125 ms | 393 KB |
 
-Two things are still slower than in the monitoring agents. The median response under load is 20 ms, against 13 to 17 ms for them and 11 ms with no tool. A 230 KB JSON response costs 3.3 ms of CPU, against less than 0.5 ms, because Silk masks and stores the body.
+Two things are still slower than in the monitoring agents. The median response under load is 21 ms, against 14 to 19 ms for them and 12 ms with no tool. A 230 KB JSON response costs 3.3 ms of CPU, against less than 0.5 ms, because Silk masks and stores the body.
 
-Medians of 3 rounds on an Apple M4 with PostgreSQL, a small demo shop, and every request recorded. Your app will give other numbers: [run it yourself](benchmarks/overhead/README.md).
+Medians of 3 rounds on an Apple M4 with PostgreSQL, a small demo shop, and every request recorded. Your app will give other numbers: see [all results](https://vaishnavghenge.github.io/django-silky/docs/benchmarks.html), or [run it yourself](benchmarks/overhead/README.md).
 
 ---
 

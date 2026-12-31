@@ -18,6 +18,8 @@ Running it where other people can reach it? Read [Shared and live servers](share
 
 It works with Django REST framework and Django Ninja without extra setup, and with plain Django views and templates. It needs Django 5.2, 6.0 or 6.1, and Python 3.10 to 3.15.
 
+The logo is the Silky fish: a single silk thread that loops into a fish.
+
 ```{toctree}
 :hidden:
 :caption: Get started
@@ -52,5 +54,6 @@ troubleshooting
 :caption: About
 
 compare-tools
+benchmarks
 Changelog <changelog>
 ```

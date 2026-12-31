@@ -60,11 +60,6 @@
   });
   plot.addEventListener('pointerleave', rest);
 
-  // Put each value next to the end of its bar.
-  document.querySelectorAll('.bars td').forEach(function (td) {
-    td.querySelector('span').style.setProperty('--at', td.querySelector('i:last-of-type').style.getPropertyValue('--to'));
-  });
-
   // Wide screens show one page at a time, picked by its question. Otherwise the figures stay stacked.
   if (window.matchMedia('(min-width: 901px)').matches) {
     var views = document.getElementById('views'), list = document.createElement('div'), panels = document.createElement('div');
