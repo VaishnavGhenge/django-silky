@@ -17,6 +17,7 @@
 <link rel="preload" href="fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 <script src="site.js" defer></script>
+<script src="fish.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -24,7 +25,7 @@
 <div class="hero">
   <header class="bar wrap">
     <a class="logo" href="./" aria-label="django-silky home">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c3-1 5-3 6-6s3-6 10-7c-1 7-4 9-7 10s-5 3-6 6"/></svg>
+      <svg class="fish" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c3-1 5-3 6-6s3-6 10-7c-1 7-4 9-7 10s-5 3-6 6"/></svg>
       <span>django-silky</span>
     </a>
     <nav aria-label="Main">
@@ -112,25 +113,18 @@
 </section>
 
 <section class="cost" aria-labelledby="cost-title">
-  <div class="wrap cost-grid">
-    <div>
-      <h2 id="cost-title">A view with 241 queries takes 3 ms longer</h2>
-      <p>Silk saves its recording after the response is sent, so the client doesn't wait for that.</p>
-      <p>Your server still does the work. With every request recorded, our test app went from 287 to 220 requests a second. With django-silk 5.6 it was 63.</p>
-      <p>This view suits Silk, because its queries repeat. On one with 40 different queries Silk added 1.4 ms, about the same as OpenTelemetry. A large JSON response costs it more CPU than the monitoring tools, because Silk masks and stores the body.</p>
-      <p><a href="https://github.com/VaishnavGhenge/django-silky/tree/main/benchmarks/overhead">Read the method and run it yourself</a></p>
+  <div class="wrap">
+    <h2 id="cost-title">What it costs next to other tools</h2>
+    <p>We ran the same small Django app with each tool, and every tool recorded every request.</p>
+    <div class="charts">
+      <!-- chart: rps | Requests per second, more is better -->
+      <!-- chart: wait.slow | Extra wait on a view with 241 queries in ms, less is better -->
     </div>
-    <table class="bars">
-      <caption>Extra wait on that view, in milliseconds</caption>
-      <thead class="sr"><tr><th>Tool</th><th>Extra wait</th></tr></thead>
-      <tbody>
-        <tr class="us"><th scope="row">django-silky 1.9.0</th><td><i style="--to:3.2"></i><span>3</span></td></tr>
-        <tr><th scope="row">OpenTelemetry</th><td><i style="--to:8.7"></i><span>9</span></td></tr>
-        <tr><th scope="row">Four commercial agents</th><td><i style="--to:8.1"></i><i class="more" style="--from:8.1;--to:18.8"></i><span>8 to 19</span></td></tr>
-        <tr><th scope="row">django-debug-toolbar 9.0</th><td><i style="--to:22.9"></i><span>23</span></td></tr>
-        <tr><th scope="row">django-silk 5.6</th><td><i style="--to:120.3"></i><span>120</span></td></tr>
-      </tbody>
-    </table>
+    <div class="notes">
+      <p>Silk saves a recording after the response is sent, so the client doesn't wait for it. Your server still does the work, which is why it handles fewer requests than with no tool.</p>
+      <p>The view with 241 queries suits Silk, because its queries repeat. A large JSON response costs it more CPU than the monitoring tools, because Silk masks and stores the body.</p>
+    </div>
+    <p><a href="docs/benchmarks.html">See all results, and how we measured them</a></p>
   </div>
 </section>
 

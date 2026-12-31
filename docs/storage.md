@@ -45,7 +45,7 @@ If you see deadlocks from this clean-up, set `SILKY_MAX_RECORDED_REQUESTS_CHECK_
 
 ## How much space it takes
 
-Since 1.9.0, all queries of a request are one compressed row, and each different SQL text, stack and plan is stored once. In our test app, a page with 241 queries takes **3 KB**, against 436 KB in 1.8.2.
+Since 1.9.0, all queries of a request are one compressed row, and each different SQL text, stack and plan is stored once. In our test app, a page with 241 queries takes **3 KB**, against 400 KB in 1.8.2.
 
 (read-recordings-from-your-own-code)=
 ## Read recordings from your own code

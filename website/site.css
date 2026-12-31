@@ -112,20 +112,23 @@ h1 { font-size: clamp(2.375rem, 5.3vw, 4.125rem); line-height: 1.04; letter-spac
 .views.tabs [role="tab"][aria-selected="true"] p { display: block; }
 .aside { margin-top: 2.25rem; color: var(--text-2); }
 
-/* Overhead */
+/* Overhead. The charts are tables, see charts.py. */
 .cost { margin-top: var(--gap); background: var(--surface); border-block: 1px solid var(--line); }
-.cost-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 2.5rem 4.5rem; padding-block: clamp(3.5rem, 7vw, 5.5rem); align-items: center; }
-.cost p { margin-top: 1rem; color: var(--text-2); }
+.cost .wrap { padding-block: clamp(3.5rem, 7vw, 5.5rem); }
+.cost p { margin-top: 1rem; color: var(--text-2); max-width: 44rem; }
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem 4.5rem; margin-top: 2.5rem; align-items: start; }
+.cost .notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 4.5rem; margin-top: 1.25rem; }
 .bars { border-collapse: collapse; width: 100%; table-layout: fixed; }
-.bars caption { text-align: left; color: var(--muted); font-size: .9375rem; padding-bottom: .75rem; }
-.bars th { width: 12.5rem; text-align: left; font-weight: 400; padding: .55rem 1rem .55rem 0; color: var(--text-2); line-height: 1.35; }
+.bars caption { text-align: left; color: var(--text); font-weight: 600; padding-bottom: .6rem; }
+.bars col:first-child { width: 12.5rem; }
+.bars th { text-align: left; font-weight: 400; padding: .45rem 1rem .45rem 0; color: var(--text-2); font-size: 1rem; line-height: 1.35; }
 .bars .us th { font-weight: 600; color: var(--text); }
-.bars td { position: relative; padding: 0; height: 2.75rem; }
-.bars i { position: absolute; top: 50%; height: 18px; margin-top: -9px; left: calc(var(--from, 0) / 120.3 * (100% - 3rem)); width: calc((var(--to) - var(--from, 0)) / 120.3 * (100% - 3rem)); background: var(--bar); border-radius: 0 4px 4px 0; }
+.bars td { position: relative; padding: 0; height: 2.4rem; --room: calc(100% - 5.75rem); }
+.bars i { position: absolute; top: 50%; height: 16px; margin-top: -8px; left: calc(var(--from, 0) / 100 * var(--room)); width: max(2px, calc((var(--to) - var(--from, 0)) / 100 * var(--room))); background: var(--bar); border-radius: 0 4px 4px 0; }
 .bars i:has(+ .more) { border-radius: 0; }
 .bars i.more { opacity: .5; }
 .bars .us i { background: var(--mint); }
-.bars td span { position: absolute; top: 50%; translate: 0 -50%; left: calc(var(--at) / 120.3 * (100% - 3rem) + .6rem); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bars td span { position: absolute; top: 50%; translate: 0 -50%; left: calc(var(--at) / 100 * var(--room) + .6rem); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bars .us td span { font-weight: 600; }
 
 /* Setup */
@@ -163,7 +166,7 @@ footer a { color: var(--on-forest); }
 footer nav { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
 
 @media (max-width: 900px) {
-  .intro, .trace, .cost-grid, .setup-grid { grid-template-columns: minmax(0, 1fr); }
+  .intro, .trace, .charts, .cost .notes, .setup-grid { grid-template-columns: minmax(0, 1fr); }
   .intro { align-items: start; }
   .hero { background: linear-gradient(var(--forest) calc(100% - 26rem), var(--bg) 0); }
 }
@@ -174,7 +177,8 @@ footer nav { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
   .trace { width: calc(100% + 1.5rem); margin-inline: -.75rem; }
   .trace-chart, .finding { padding-inline: 1.1rem; }
   .facts dl { grid-template-columns: minmax(0, 1fr); }
-  .bars th { width: 8.5rem; font-size: .9375rem; }
+  .bars col:first-child { width: 9rem; }
+  .bars th { font-size: .9375rem; }
   .steps li { padding-left: 2.6rem; }
   .block button { display: none; }
   .block pre, .switch .block pre { padding-right: 1rem; font-size: .8125rem; }

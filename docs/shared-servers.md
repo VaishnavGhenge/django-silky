@@ -72,7 +72,7 @@ SILKY_IGNORE_PATHS = ['/healthz', '/readyz']
 
 ## What it costs
 
-In our test app, a page with 241 queries took **3 ms longer** with Silk 1.9.0, and one without queries took 0.05 ms longer. Under load, the app went from 287 to 220 requests a second with every request recorded.
+In our test app, a page with 241 queries took **3 ms longer** with Silk 1.10.0, and one without queries took 0.05 ms longer. Under load, the app went from 270 to 209 requests a second with every request recorded. [All results](benchmarks.md) are on their own page.
 
 A large body costs more: a JSON response of 230 KB took 3.3 ms of CPU, because Silk masks and stores it. Set a limit if you have many of those:
 

@@ -9,6 +9,7 @@ on:
     paths:
       - 'website/**'
       - 'docs/**'
+      - 'benchmarks/overhead/**'
       - 'MIGRATING.md'
       - 'CHANGELOG.md'
       - 'pyproject.toml'
