@@ -1,14 +1,12 @@
-{% load silk_filters %}
 {# A body with "Show more" and foldable JSON (components/body.js). Params: title, id, body, base_url. #}
-{% with text=body|pretty_json %}
-<section class="card codeblock" data-body data-body-url="{{ base_url }}&amp;subtyp=formatted"{% if text|length > 20000 %} data-body-cut{% endif %}>
+{# body has text and cut, or later: a large body is formatted once this section is on screen. #}
+<section class="card codeblock" data-body data-body-url="{{ base_url }}&amp;subtyp=formatted"{% if body.later %} data-body-later aria-busy="true"{% elif body.cut %} data-body-cut{% endif %}>
     <div class="codeblock__head">
         <h2>{{ title }}</h2>
         <button class="btn btn--sm" type="button" data-body-fold-all hidden>Collapse all</button>
         <a class="btn btn--sm" href="{{ base_url }}&amp;subtyp=raw" title="Open the body as it was sent">Raw</a>
         <button class="btn btn--sm" type="button" data-body-copy="{{ title }} copied"><svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-copy"></use></svg>Copy</button>
     </div>
-    <pre class="code code--block body__text"><code id="{{ id }}">{{ text|slice:":20000" }}</code></pre>
-    <div class="body__foot muted small"{% if text|length <= 20000 %} hidden{% endif %}>The first 20,000 of {{ text|length|num }} characters.</div>
+    <pre class="code code--block body__text"{% if body.later %} hidden{% endif %}><code id="{{ id }}">{{ body.text }}</code></pre>
+    <div class="body__foot muted small"{% if not body.later and not body.cut %} hidden{% endif %}>{% if body.later %}Loading the body…{% else %}The first 20,000 characters.{% endif %}</div>
 </section>
-{% endwith %}

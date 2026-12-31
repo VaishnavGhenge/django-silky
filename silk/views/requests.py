@@ -9,7 +9,7 @@ from django.utils.decorators import method_decorator
 from django.views.generic import View
 
 from silk.auth import login_possibly_required, permissions_possibly_required
-from silk.models import Request, Response
+from silk.models import BODY_FIELDS, Request, Response
 from silk.request_filters import (
     TIME_RANGE_PRESETS,
     BaseFilter,
@@ -348,7 +348,7 @@ class RequestsView(View):
         stats = self._stats(qs, th['n1_min'], n1_filtered)
         # One query for the page: join the response (status code) and compute DB
         # time as a subquery, instead of two extra queries per row.
-        page_obj = get_page(request, qs.select_related('response').annotate(db_ms=db_time_expr(Request)), per_page,
+        page_obj = get_page(request, qs.select_related('response').defer('pyprofile', *BODY_FIELDS).annotate(db_ms=db_time_expr(Request)), per_page,
                             count=stats['count'])
 
         page_request_ids = [r.pk for r in page_obj.object_list]

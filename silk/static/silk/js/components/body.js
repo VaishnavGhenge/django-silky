@@ -3,6 +3,7 @@
 // 10.0 becomes 10, and ids above 2^53 are rounded.
 (function () {
   var FIRST = 60, MORE = 500;
+  var CHARS = 20000;   // loaded at first; each further load asks for ten times what is there
   var LINE = /^(\s*)("(?:[^"\\]|\\.)*")?(\s*:\s*)?(.*)$/;
   var states = new WeakMap();
 
@@ -93,13 +94,44 @@
     all.textContent = st.folded.size ? 'Expand all' : 'Collapse all';
   }
 
-  function load(box) {
+  // The first `limit` characters, or everything.
+  function load(box, limit) {
     var st = states.get(box);
     if (st.complete) return Promise.resolve();
-    return fetch(box.dataset.bodyUrl, { credentials: 'same-origin' }).then(function (r) {
+    return fetch(box.dataset.bodyUrl + (limit ? '&limit=' + limit : ''), { credentials: 'same-origin' }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
-      return r.text();
-    }).then(function (text) { setText(st, text, true); });
+      return r.text().then(function (text) { setText(st, text, !r.headers.has('X-Silk-Body-Cut')); });
+    });
+  }
+
+  // A large body is formatted on the server only when its section is on screen: a hidden tab never asks.
+  function loadLater(box) {
+    var foot = box.querySelector('.body__foot');
+    box.setAttribute('aria-busy', 'true');
+    foot.hidden = false;
+    foot.textContent = 'Loading the body…';
+    load(box, CHARS).then(function () {
+      box.querySelector('pre').hidden = false;
+      box.querySelector('code').classList.add('nohighlight');
+      render(box);
+    }, function () {
+      var again = el('button', 'btn btn--sm', 'Try again');
+      again.type = 'button'; again.dataset.bodyRetry = '';
+      foot.replaceChildren(el('span', '', 'Could not load the body.'), again);
+    }).then(function () { box.removeAttribute('aria-busy'); });
+  }
+  var onScreen = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      onScreen.unobserve(e.target);
+      loadLater(e.target);
+    });
+  });
+
+  function busy(button, promise) {
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    return promise.finally(function () { button.disabled = false; button.removeAttribute('aria-busy'); });
   }
 
   function failed() { window.silky.toast('Could not load the body'); }
@@ -110,6 +142,7 @@
       var code = box.querySelector('code'), st = { folded: new Set(), shown: FIRST };
       setText(st, code.textContent, !box.hasAttribute('data-body-cut'));
       states.set(box, st);
+      if (box.hasAttribute('data-body-later')) { st.complete = false; onScreen.observe(box); return; }
       // Short text that is not JSON stays as it is, for the syntax highlighter.
       if (!st.json && st.complete && st.lines.length <= FIRST) return;
       code.classList.add('nohighlight');
@@ -133,15 +166,21 @@
       render(box);
     } else if (t.dataset.bodyMore !== undefined) {
       var want = st.shown + MORE;
-      (st.atEnd || want > st.lines.length ? load(box) : Promise.resolve()).then(function () { st.shown = want; render(box); }, failed);
+      busy(t, st.atEnd || want > st.lines.length ? load(box, st.text.length * 10) : Promise.resolve()).then(function () { st.shown = want; render(box); }, failed);
+    } else if (t.dataset.bodyRetry !== undefined) {
+      loadLater(box);
     } else if (t.dataset.bodyLess !== undefined) {
       st.shown = FIRST;
       render(box);
       box.scrollIntoView({ block: 'nearest' });
     } else if (t.dataset.bodyCopy !== undefined) {
-      load(box).then(function () { window.silky.copy(st.text, t.dataset.bodyCopy); }, failed);
+      busy(t, load(box)).then(function () { window.silky.copy(st.text, t.dataset.bodyCopy); }, failed);
     }
   });
   init();
   document.addEventListener('htmx:afterSettle', function (e) { init(e.target); });
+  // The page htmx keeps for the back button has the lines as elements, without their text: load it again then.
+  document.addEventListener('htmx:beforeHistorySave', function () {
+    document.querySelectorAll('[data-body]:has(.bl)').forEach(function (box) { box.setAttribute('data-body-later', ''); });
+  });
 })();

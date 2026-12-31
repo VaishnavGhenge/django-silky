@@ -33,7 +33,14 @@ from django.utils import timezone
 from django.utils.safestring import mark_safe
 
 from silk import packing
-from silk.codec import CompressedTextField, unpack
+from silk.codec import (
+    PRETTY,
+    CompressedTextField,
+    Twin,
+    indent_json,
+    readable,
+    unpack,
+)
 from silk.config import SilkyConfig
 from silk.query_set import SQLQueryQuerySet
 from silk.utils.insights import code_location
@@ -109,6 +116,10 @@ class CaseInsensitiveDictionary(dict):
         super().__init__()
         for k, v in d.items():
             self[k] = v
+
+
+# For defer(): a page that shows a request without its bodies must not decompress them, they can be 100 MB.
+BODY_FIELDS = ('raw_body', 'body', 'response__raw_body', 'response__body')
 
 
 class Request(models.Model):
@@ -368,6 +379,19 @@ class Response(models.Model):
         else:
             raw = {}
         return CaseInsensitiveDictionary(raw)
+
+    def readable_body(self, limit=None):
+        """(text, cut): the body as the pages show it, at most limit characters."""
+        if 'raw_body' in self.get_deferred_fields():
+            # Django would load a deferred body through its attribute, which formats all of it.
+            stored = type(self)._base_manager.using(self._state.db).filter(pk=self.pk).values_list('raw_body', 'body').first()
+            self.raw_body, self.body = stored or ('', '')
+        stored = self.__dict__['body']
+        if isinstance(stored, Twin) and stored.kind == PRETTY:
+            shown = indent_json(base64.b64decode(self.raw_body), limit, sort_keys=True)
+            if shown:
+                return shown
+        return readable(self.body or self.raw_body_text, limit)
 
     @property
     def raw_body_decoded(self):

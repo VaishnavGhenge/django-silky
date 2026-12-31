@@ -1,5 +1,6 @@
 import json
 
+from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404, render
 from django.utils.decorators import method_decorator
 from django.views.generic import View
@@ -7,6 +8,7 @@ from django.views.generic import View
 from silk.auth import login_possibly_required, permissions_possibly_required
 from silk.code_generation.curl import curl_cmd
 from silk.code_generation.django_test_client import gen
+from silk.codec import readable
 from silk.models import Request, SQLQuery
 from silk.utils import prefs
 from silk.utils.compare import endpoint_key, endpoint_q
@@ -16,6 +18,8 @@ from silk.utils.profiling_data import cprofile_page, slow_blocks
 from silk.utils.sql_patterns import sql_table, sql_type
 
 PANEL_QUERIES = 100   # queries listed in the side panel's SQL tab
+BODY_CHARS = 20000    # of each body, in the page; the browser asks for more
+BODY_LATER = 100000   # a response stored in more characters than this is loaded once its section is on screen
 REPEATS_SHOWN = 3     # repeated queries listed on the overview; the SQL tab has the rest
 
 
@@ -62,12 +66,30 @@ def what_to_look_at(silk_request, insights):
     return {'rows': sorted(items, key=lambda i: -(i['ms'] or 0)), 'more_repeated': len(insights['repeated']) - len(repeated)}
 
 
+def response_body(silk_request):
+    """For body_block.html: the start of the response body, or 'later' when formatting it would hold up the page."""
+    size = (silk_request.raw_size or 0) + (silk_request.body_size or 0)
+    if not size:
+        return None
+    if size > BODY_LATER:
+        return {'later': True}
+    text, cut = silk_request.response.readable_body(BODY_CHARS)
+    return {'text': text, 'cut': cut}
+
+
+def request_body(silk_request):
+    text, cut = readable(silk_request.body or silk_request.raw_body, BODY_CHARS)
+    return {'text': text, 'cut': cut} if text else None
+
+
 class RequestView(View):
 
     @method_decorator(login_possibly_required)
     @method_decorator(permissions_possibly_required)
     def get(self, request, request_id):
-        silk_request = get_object_or_404(Request, pk=request_id)
+        silk_request = get_object_or_404(
+            Request.objects.select_related('response').defer('response__raw_body', 'response__body')
+            .annotate(raw_size=Length('response__raw_body'), body_size=Length('response__body')), pk=request_id)
         query_params = None
         if silk_request.query_params:
             query_params = json.loads(silk_request.query_params)
@@ -75,7 +97,9 @@ class RequestView(View):
         context = {
             'silk_request': silk_request,
             'query_params': json.dumps(query_params, sort_keys=True, indent=4) if query_params else None,
-            'request': request
+            'request': request,
+            'request_body': request_body(silk_request),
+            'response_body': response_body(silk_request),
         }
 
         if len(silk_request.raw_body) < 20000:  # Don't do this for large request
