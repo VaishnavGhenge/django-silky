@@ -563,8 +563,8 @@ def main() -> None:
   {backup_note}
 
   {BOLD}To roll back:{RESET}
+  python {manage_py} migrate silk 0009   (first: only {NEW_PACKAGE} can unpack its compact rows)
   pip uninstall {NEW_PACKAGE} && {rollback_cmd}
-  (no manage.py migrate needed — schema is shared)
 
   {DIM}Full migration docs: https://github.com/VaishnavGhenge/django-silky/blob/main/MIGRATING.md{RESET}
 """)

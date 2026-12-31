@@ -84,9 +84,10 @@ Medians of 3 rounds on an Apple M4 with PostgreSQL, a small demo shop, and every
 ## Migrating from django-silk
 
 `django-silky` is a drop-in replacement: same app label (`silk`), upstream's
-migrations unchanged, and your recorded data is kept. It adds three migrations
-of its own (0010 to 0012: three columns and two indexes on `silk_sqlquery`), so run
-`migrate` once after switching.
+migrations unchanged, and your recorded data is kept. It adds four migrations
+of its own (0010 to 0013: three columns and two indexes on `silk_sqlquery`, and
+two new tables), so run `migrate` once after switching. To switch back, run
+`migrate silk 0009` before you uninstall it ([how to roll back](MIGRATING.md#rollback)).
 
 ```bash
 pip uninstall django-silk
