@@ -42,7 +42,7 @@ Every tool records every request, set up as its own docs say. The script stops w
 
 ## Results
 
-The [Benchmarks page](https://vaishnavghenge.github.io/django-silky/docs/benchmarks.html) of the docs has the results and the machine they come from. It is drawn from `results.json`. To publish a new run, set the version in `NAMES` in `tools.py` before you start, then copy `.data/summary.json` over `results.json`.
+The [Benchmarks page](https://vaishnavghenge.github.io/django-silky/docs/benchmarks.html) of the docs has the results and the machine they come from. It is drawn from `results.json`. To publish a new run, set the version in `LABELS` in `tools.py` before you start, then copy `.data/summary.json` over `results.json`.
 
 The four commercial agents (Datadog, New Relic, Elastic APM and Sentry) are one range there, because the terms of some vendors restrict publishing benchmarks of their products. Run the script to see each of them.
 

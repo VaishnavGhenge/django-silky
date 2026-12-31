@@ -20,7 +20,7 @@ NAMES = [
 ]
 
 AGENTS = ['datadog', 'newrelic', 'elastic', 'sentry']   # published as one range, see README.md
-NAMES = {                                               # on the website, in this order
+LABELS = {                                              # on the website, in this order
     'none': 'No tool', 'silky': 'django-silky 1.10.0', 'opentelemetry': 'OpenTelemetry', 'agents': 'Four commercial agents',
     'debug-toolbar': 'django-debug-toolbar 9.0', 'silky-previous': 'django-silky 1.8.2', 'django-silk': 'django-silk 5.6',
 }

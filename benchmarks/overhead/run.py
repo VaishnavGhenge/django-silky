@@ -192,8 +192,8 @@ def summary(results):
     agents = [rows.pop(tool) for tool in tools.AGENTS if tool in rows]
     if agents:
         rows['agents'] = {key: [min(a[key][0] for a in agents), max(a[key][1] for a in agents)] for key in agents[0]}
-    lines = ',\n'.join(f'  {json.dumps(tool)}: {json.dumps(rows[tool])}' for tool in tools.NAMES if tool in rows)
-    return (f'{{\n "date": "{date.today()}",\n "rounds": {len(results["none"])},\n "names": {json.dumps(tools.NAMES)},\n'
+    lines = ',\n'.join(f'  {json.dumps(tool)}: {json.dumps(rows[tool])}' for tool in tools.LABELS if tool in rows)
+    return (f'{{\n "date": "{date.today()}",\n "rounds": {len(results["none"])},\n "names": {json.dumps(tools.LABELS)},\n'
             f' "tools": {{\n{lines}\n }}\n}}\n')
 
 
