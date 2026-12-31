@@ -5,7 +5,9 @@
      https://github.com/VaishnavGhenge/django-silky
      ────────────────────────────────────────────────────────────────────────── -->
 
-## Unreleased
+## [1.10.0](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.10.0) (2026-12-31)
+
+Opens requests with very large responses at once, and shows what is loading and how long it took. No new migrations since 1.9.0.
 
 ### New Features
 
