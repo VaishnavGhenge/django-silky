@@ -9,7 +9,6 @@ button.th-sort { background: none; border: 0; padding: 0; cursor: pointer; font:
 .splitview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .splitview.has-detail { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
 .splitview__main { min-width: 0; }
-#split.htmx-request { opacity: .6; transition: opacity .15s .1s; }
 
 .detail {
   position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 92px); overflow: auto;

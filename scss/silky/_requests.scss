@@ -14,9 +14,6 @@
 .reqs tbody tr:has(.row-link) { cursor: pointer; }
 .c-path-cell { min-width: 0; }
 
-// htmx marks the swap target while a request is in flight.
-#req-dynamic.htmx-request { opacity: .6; transition: opacity .15s .1s; }
-
 @media (max-width: 1100px) { .c-db, .reqs td:nth-child(6) { display: none; } }
 @media (max-width: 760px) {
   .req-head { flex-wrap: wrap; }
@@ -59,8 +56,8 @@
 #req-split.has-detail .reqs td:nth-child(6), #req-split.has-detail .reqs td:nth-child(7) { display: none; }
 #req-split.has-detail .filters__end { margin-left: 0; }
 .req-panel { padding: 0; }
-.req-panel.htmx-request { opacity: .6; }
 .rp-head { position: sticky; top: 0; z-index: 4; padding: 16px 16px 0; background: var(--surface); border-bottom: 1px solid var(--border); }
+.rp-head--wait { padding-bottom: 16px; }
 .rp-head .rd-head { max-width: none; margin: 0; padding: 0; border: 0; }
 .rd-top__end { order: 99; margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .rd-top__end .d-close { width: 26px; height: 26px; border-radius: 7px; }

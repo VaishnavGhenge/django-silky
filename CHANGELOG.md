@@ -5,6 +5,23 @@
      https://github.com/VaishnavGhenge/django-silky
      ────────────────────────────────────────────────────────────────────────── -->
 
+## Unreleased
+
+### New Features
+
+- **Every page shows how much it loaded and how long that took**, such as `397 KB in 65 ms`, in the top bar. It follows each panel, list and body you load after that. Hover over it for the time spent waiting for the server.
+
+### Improvements
+
+- **A request with a very large response opens at once.** Silk parsed and indented the whole body twice to show its first 20,000 characters, on a tab that was not open. For a 102 MB response that took 2.2 s. The body is now loaded when its section is on screen, and only its start is indented. "Show more" loads it in steps instead of all at once.
+- **Lists no longer load the bodies of their requests.** The Requests, SQL and Compare pages decompressed every response body they never showed.
+
+### Bug Fixes
+
+- **A click shows that something is loading.** The request panel opens immediately with the method, status and path of the row, the region that will change dims, and a bar runs along the top of the window. The dimming styles existed, but never applied. A request that fails to load now says so.
+- **The last request you click is the one you get.** A slower request clicked earlier could replace it, or reopen a panel you had closed.
+- **Bodies survive the back button.** They came back as one long line that could not be folded.
+
 ## [1.9.0](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.9.0) (2026-12-31)
 
 Records requests with less overhead and in far less space, and names the serializer field behind an N+1. Run `migrate silk`: `0013_querypack_sharedtext` adds two empty tables and does not touch existing rows. Older versions and django-silk cannot read what 1.9.0 records, so migrate back before you downgrade (see [MIGRATING.md](MIGRATING.md)).

@@ -9,7 +9,6 @@
 .secthead { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; }
 .secthead h2 { margin: 0; font-size: 15px; }
 .menu__list--left { left: 0; right: auto; min-width: 280px; max-height: 320px; overflow: auto; }
-#sum-where.htmx-request { opacity: .6; }
 
 // Collapsible chart cards (behaviour in silky.js)
 .chartcard__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
