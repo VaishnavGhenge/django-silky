@@ -3,6 +3,12 @@ requires = ["setuptools>=64", "setuptools_scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [dependency-groups]
+docs = [
+    "furo==2025.12.19",
+    "myst-parser==5.2.1",
+    "sphinx==9.2.0",
+    "sphinx-copybutton==0.5.2",
+]
 test = [
     "autopep8==2.3.2",
     "coverage==7.13.0",

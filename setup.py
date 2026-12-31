@@ -21,6 +21,7 @@ setup(
     maintainer='Vaishnav Ghenge',
     maintainer_email='vaishnavghenge@gmail.com',
     project_urls={
+        'Documentation': 'https://vaishnavghenge.github.io/django-silky/docs/',
         'Source': 'https://github.com/VaishnavGhenge/django-silky',
         'Bug Tracker': 'https://github.com/VaishnavGhenge/django-silky/issues',
         'Migration Guide': 'https://github.com/VaishnavGhenge/django-silky/blob/main/MIGRATING.md',

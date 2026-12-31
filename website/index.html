@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>django-silky: find N+1s and slow queries in Django and DRF</title>
+<meta name="description" content="A profiler for Django and Django REST framework. Records every request, finds N+1s and slow SQL, and names the serializer field or line that caused them. Open source.">
+<link rel="canonical" href="https://vaishnavghenge.github.io/django-silky/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="django-silky: find N+1s and slow queries in Django and DRF">
+<meta property="og:description" content="Records every request, finds N+1s and slow SQL, and names the serializer field or line that caused them.">
+<meta property="og:url" content="https://vaishnavghenge.github.io/django-silky/">
+<meta property="og:image" content="https://vaishnavghenge.github.io/django-silky/img/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c4b33">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32x32.png">
+<link rel="preload" href="fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="hero">
+  <header class="bar wrap">
+    <a class="logo" href="./" aria-label="django-silky home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c3-1 5-3 6-6s3-6 10-7c-1 7-4 9-7 10s-5 3-6 6"/></svg>
+      <span>django-silky</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="docs/index.html">Docs</a>
+      <a class="wide-only" href="docs/migrating.html">From django-silk</a>
+      <a href="https://github.com/VaishnavGhenge/django-silky">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="intro wrap">
+    <h1>Find the line of code that slows your Django API down</h1>
+    <div class="intro-side">
+      <p>django-silky records every request, spots slow and repeated queries, and names the serializer field, view or template line that ran them. Works with Django REST framework, Django Ninja and plain Django.</p>
+      <div class="start">
+        <div class="cmd"><code>pip install django-silky</code><button type="button" data-copy="pip install django-silky">Copy</button></div>
+        <a class="button" href="docs/quickstart.html">Read the quickstart</a>
+      </div>
+    </div>
+  </div>
+
+  <main id="main" class="wrap">
+    <section class="trace" id="trace" data-state="before" aria-label="A recorded request before and after its fix">
+      <div class="trace-chart">
+        <div class="trace-head">
+          <span class="path">GET /api/orders/</span>
+          <span class="totals" aria-live="polite"><b data-ms>9.7 ms</b> <span data-n>52 queries</span></span>
+        </div>
+        <div class="plot" id="plot" aria-hidden="true"></div>
+        <div class="axis" aria-hidden="true"><span style="left:0">0 ms</span><span style="left:51.55%">5</span></div>
+        <p class="readout" id="readout">Each line is one query, at the moment it ran.</p>
+      </div>
+
+      <div class="finding">
+        <div class="found" data-before>
+          <h2>The same query ran 50 times</h2>
+          <p>The serializer loads a customer again for every order. Silk names the field that does it:</p>
+          <pre><span class="file">shop/serializers.py:13</span>
+<code>class OrderSerializer(…):
+    customer = CustomerSerializer()</code></pre>
+          <p>Likely fix:</p>
+          <pre><code>queryset.select_related('customer')</code></pre>
+          <button class="button" type="button" id="fix">Apply the fix</button>
+        </div>
+        <div class="found" data-after hidden>
+          <h2>2 queries, 6 times faster</h2>
+          <p>One query counts the orders for the paginator. The other loads them together with their customers.</p>
+          <p>Silk can compare the two recordings and write a test that fails if the extra queries come back.</p>
+          <button class="button quiet" type="button" id="unfix">Show it before the fix</button>
+        </div>
+      </div>
+    </section>
+    <p class="trace-note">A real recording of a Django REST framework list view: 50 orders, with PostgreSQL on the same laptop. The further away your database is, the more each extra query costs.</p>
+  </main>
+</div>
+
+<section class="questions wrap" aria-labelledby="q-title">
+  <h2 id="q-title">Open <code>/silk/</code> and ask</h2>
+  <div class="views" id="views">
+    <figure>
+      <figcaption><h3>What should I fix first?</h3><p>Summary ranks endpoints by the share of time they take, and says why each one is slow.</p></figcaption>
+      <picture><source srcset="img/summary-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/summary-light.webp" width="1680" height="1080" loading="lazy" alt="Summary page: three endpoints to fix first with their share of request time, latency over time, and a table of endpoints"></picture>
+    </figure>
+    <figure>
+      <figcaption><h3>Why was this request slow?</h3><p>Open a request to see its SQL and Python time, the queries it repeated, and a likely fix for each.</p></figcaption>
+      <picture><source srcset="img/requests-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/requests-light.webp" width="1680" height="1080" loading="lazy" class="right" alt="Requests list with one request open beside it: 21 queries, an N+1 in serializers.py line 14 and a prefetch_related suggestion"></picture>
+    </figure>
+    <figure>
+      <figcaption><h3>Which lines cost the most?</h3><p>Hotspots ranks the lines of your own code by the database time they cause, and marks the ones in a loop.</p></figcaption>
+      <picture><source srcset="img/hotspots-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/hotspots-light.webp" width="1680" height="1080" loading="lazy" alt="Hotspots page: lines of code with the database time each one causes, the first taking 48 percent"></picture>
+    </figure>
+    <figure>
+      <figcaption><h3>Which query runs too often?</h3><p>SQL groups the same query with different values into one row, across every request.</p></figcaption>
+      <picture><source srcset="img/sql-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/sql-light.webp" width="1680" height="1080" loading="lazy" class="right" alt="SQL page: query shapes by total time, with one open that ran 1,913 times in 313 requests"></picture>
+    </figure>
+    <figure>
+      <figcaption><h3>Where does the Python time go?</h3><p>Turn on cProfile for a flame graph per request, or time one block with <code>@silk_profile()</code>.</p></figcaption>
+      <picture><source srcset="img/profiling-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/profiling-light.webp" width="1680" height="1080" loading="lazy" alt="cProfile page of one request with a flame graph of its function calls"></picture>
+    </figure>
+    <figure>
+      <figcaption><h3>Did my change help?</h3><p>Compare two requests, or the days before and after a deploy.</p></figcaption>
+      <picture><source srcset="img/compare-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/compare-light.webp" width="1680" height="1080" loading="lazy" alt="Compare page: two time ranges side by side with the change in latency, queries and errors"></picture>
+    </figure>
+  </div>
+  <p class="aside">Prefer the terminal? <code>python manage.py silk</code> prints the same findings as JSON, for scripts and coding agents. <a href="docs/command-line.html">See the commands</a></p>
+</section>
+
+<section class="cost" aria-labelledby="cost-title">
+  <div class="wrap cost-grid">
+    <div>
+      <h2 id="cost-title">A view with 241 queries takes 3 ms longer</h2>
+      <p>Silk saves its recording after the response is sent, so the client doesn't wait for that.</p>
+      <p>Your server still does the work. With every request recorded, our test app went from 287 to 220 requests a second. With django-silk 5.6 it was 63.</p>
+      <p>This view suits Silk, because its queries repeat. On one with 40 different queries Silk added 1.4 ms, about the same as OpenTelemetry. A large JSON response costs it more CPU than the monitoring tools, because Silk masks and stores the body.</p>
+      <p><a href="https://github.com/VaishnavGhenge/django-silky/tree/main/benchmarks/overhead">Read the method and run it yourself</a></p>
+    </div>
+    <table class="bars">
+      <caption>Extra wait on that view, in milliseconds</caption>
+      <thead class="sr"><tr><th>Tool</th><th>Extra wait</th></tr></thead>
+      <tbody>
+        <tr class="us"><th scope="row">django-silky 1.9.0</th><td><i style="--to:3.2"></i><span>3</span></td></tr>
+        <tr><th scope="row">OpenTelemetry</th><td><i style="--to:8.7"></i><span>9</span></td></tr>
+        <tr><th scope="row">Four commercial agents</th><td><i style="--to:8.1"></i><i class="more" style="--from:8.1;--to:18.8"></i><span>8 to 19</span></td></tr>
+        <tr><th scope="row">django-debug-toolbar 9.0</th><td><i style="--to:22.9"></i><span>23</span></td></tr>
+        <tr><th scope="row">django-silk 5.6</th><td><i style="--to:120.3"></i><span>120</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="setup wrap" aria-labelledby="setup-title">
+  <h2 id="setup-title">Add it to your project</h2>
+  <div class="setup-grid">
+    <ol class="steps">
+      <li>
+        <h3>Install it</h3>
+        <div class="block"><button type="button" data-copy>Copy</button><pre><code>pip install django-silky</code></pre></div>
+      </li>
+      <li>
+        <h3>Add the app and its middleware in <code>settings.py</code></h3>
+        <div class="block"><button type="button" data-copy>Copy</button><pre><code>INSTALLED_APPS += ['silk']
+MIDDLEWARE += ['silk.middleware.SilkyMiddleware']</code></pre></div>
+      </li>
+      <li>
+        <h3>Give it a URL in <code>urls.py</code></h3>
+        <div class="block"><button type="button" data-copy>Copy</button><pre><code>from django.urls import include, path
+
+urlpatterns += [
+    path('silk/', include('silk.urls', namespace='silk')),
+]</code></pre></div>
+      </li>
+      <li>
+        <h3>Create its tables, then use your app</h3>
+        <div class="block"><button type="button" data-copy>Copy</button><pre><code>python manage.py migrate silk</code></pre></div>
+        <p>Log in as a staff user and open <code>/silk/</code>.</p>
+      </li>
+    </ol>
+    <div class="switch">
+      <h3>Coming from django-silk?</h3>
+      <p>django-silky is a fork with the same app label, so your settings stay as they are and your recordings are kept.</p>
+      <div class="block"><button type="button" data-copy>Copy</button><pre><code>pip uninstall django-silk
+pip install django-silky
+python manage.py migrate silk</code></pre></div>
+      <p><a href="docs/migrating.html">Read the migration guide</a>, including how to go back.</p>
+      <p class="needs">Needs Django 5.2, 6.0 or 6.1 and Python 3.10 to 3.15. Tested on PostgreSQL, MySQL and SQLite.</p>
+    </div>
+  </div>
+</section>
+
+<section class="facts wrap" aria-labelledby="facts-title">
+  <h2 id="facts-title">Before you install it</h2>
+  <dl>
+    <div><dt>Your data stays with you</dt><dd>Recordings go into your own database. Silk has no account and no outside service, and its pages load nothing from a CDN.</dd></div>
+    <div><dt>Only staff can open it</dt><dd>Everyone else gets your normal 404 page, so visitors can't tell from it that Silk is there.</dd></div>
+    <div><dt>Secrets are masked by name</dt><dd>Fields, headers and SQL values named like a password, token or key are masked before they are stored. <a href="docs/sensitive-data.html">See what isn't covered</a></dd></div>
+    <div><dt>Know when to use something else</dt><dd>For a quick look at the HTML page in front of you, <a href="https://django-debug-toolbar.readthedocs.io/">Django Debug Toolbar</a> is enough. For alerts and tracing across services, you want an APM. <a href="docs/compare-tools.html">How they differ</a></dd></div>
+  </dl>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>MIT licensed. A fork of <a href="https://github.com/django-commons/django-silk">django-silk</a>, created by Michael Ford and now part of Django Commons.</p>
+    <nav aria-label="Footer">
+      <a href="docs/index.html">Docs</a>
+      <a href="docs/changelog.html">Changelog</a>
+      <a href="https://pypi.org/project/django-silky/">PyPI</a>
+      <a href="https://github.com/VaishnavGhenge/django-silky/issues">Report a problem</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
