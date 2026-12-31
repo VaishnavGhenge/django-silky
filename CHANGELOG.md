@@ -17,6 +17,7 @@ Opens requests with very large responses at once, and shows what is loading and 
 
 - **A request with a very large response opens at once.** Silk parsed and indented the whole body twice to show its first 20,000 characters, on a tab that was not open. For a 102 MB response that took 2.2 s. The body is now loaded when its section is on screen, and only its start is indented. "Show more" loads it in steps instead of all at once.
 - **Lists no longer load the bodies of their requests.** The Requests, SQL and Compare pages decompressed every response body they never showed.
+- **The browser tab shows the Silky fish, our logo.** It still had django-silk's icon.
 
 ### Bug Fixes
 
