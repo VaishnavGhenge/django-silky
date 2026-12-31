@@ -5,9 +5,9 @@
      https://github.com/VaishnavGhenge/django-silky
      ────────────────────────────────────────────────────────────────────────── -->
 
-## Unreleased
+## [1.9.0](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.9.0) (2026-12-31)
 
-Run `migrate silk`: `0013_querypack_sharedtext` adds two empty tables and does not touch existing rows.
+Records requests with less overhead and in far less space, and names the serializer field behind an N+1. Run `migrate silk`: `0013_querypack_sharedtext` adds two empty tables and does not touch existing rows. Older versions and django-silk cannot read what 1.9.0 records, so migrate back before you downgrade (see [MIGRATING.md](MIGRATING.md)).
 
 ### New Features
 
@@ -20,6 +20,12 @@ Run `migrate silk`: `0013_querypack_sharedtext` adds two empty tables and does n
 - **Each query shape is explained once per request.** An N+1 of 200 queries ran 200 extra `EXPLAIN`s. The page of a repeated query shows the plan of the first one, with a note that its values can differ, and `manage.py silk query` adds `plan_from_query_id`.
 - **Recordings are saved after the response is sent.** Recording took 6 to 8 statements for a request without queries, before the client got its answer. It now takes 2 or 3 `INSERT`s once the response is out, and nothing is read back. The request row is no longer there while the view runs, and `SILKY_INTERCEPT_STATUS_CODES` no longer writes and deletes rows for requests it discards.
 - **Garbage collection deletes with 8 statements per run** instead of loading the id of every query, unless your project has relations to Silk's tables or listens to their delete signals. It runs after the response, and an automatic run deletes at most 100 requests in most setups, so a large backlog no longer stalls one request.
+
+### Bug Fixes
+
+- **The likely fix for an N+1 only names relations that exist.** A reverse lookup was told to prefetch `<model>_set` even when the foreign key sets a `related_name`. Silk now reads the name from the model. A serializer field that reads a property is no longer suggested as a relation.
+- **A repeated query is blamed on the line that ran most of it.** When a login's user lookup had the same SQL as a serializer's, the whole group was blamed on whichever ran first.
+- **The rollback steps in MIGRATING.md and `migrate_to_silky.py` migrate back first.** They said that no migration was needed.
 
 ## [1.8.2](https://github.com/VaishnavGhenge/django-silky/releases/tag/v1.8.2) (2026-12-25)
 

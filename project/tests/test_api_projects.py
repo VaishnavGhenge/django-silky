@@ -11,7 +11,7 @@ from silk.config import SilkyConfig
 from silk.models import Request
 from silk.sql import _stack
 from silk.utils import framework_frames
-from silk.utils.insights import app_frame, request_insights, suggest_fix
+from silk.utils.insights import _typical, app_frame, request_insights, suggest_fix
 
 from . import api_urls
 
@@ -91,6 +91,13 @@ class TestRestFramework(ApiTestCase):
         code = self.fixes('/drf/permissions/')['PermissionSerializer.app']['code']
         self.assertEqual(code.replace('prefetch', 'select'), "queryset = queryset.select_related('content_type')")
 
+    def test_another_query_of_the_same_shape_does_not_take_the_blame(self):
+        # The session loads its user with the SQL that a serializer's user lookup also runs.
+        queries = self.queries('/drf/users/')
+        group = [q for q in queries if app_frame(q.traceback)['func'] == 'UserSerializer.groups']
+        first = next(q for q in queries if app_frame(q.traceback)['func'] == 'Users.list')
+        self.assertIs(_typical([first, *group]), group[0])
+
     def test_the_suggested_prefetch_removes_the_repeats(self):
         before = api_urls.Users.queryset
         self.addCleanup(setattr, api_urls.Users, 'queryset', before)
@@ -153,6 +160,15 @@ class TestEntries(TestCase):
 
 
 class TestRelationFix(TestCase):
+    def setUp(self):
+        known = patch('silk.utils.insights._is_known_relation', side_effect=lambda name: name in ('customer', 'line_set', 'product'))
+        known.start()
+        self.addCleanup(known.stop)
+
+    def test_a_property_is_not_offered_as_a_relation(self):
+        frames = [self.DB, ('/app/api.py', 'Task.labels', "labels = LabelSerializer(source='visible_labels', many=True)"), self.READ, self.MANY, self.SERVER]
+        self.assertNotIn('visible_labels', self.fix(frames, 'SELECT 1 FROM "a" INNER JOIN "b" WHERE "b"."task_id" = %s'))
+
     def fix(self, frames, sql):
         stack = '\n'.join(f'  File "{f}", line 1, in {func}\n    {code}' for f, func, code in frames)
 

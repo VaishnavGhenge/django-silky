@@ -9,6 +9,9 @@ import re
 import statistics
 import sys
 import sysconfig
+from collections import Counter
+
+from django.apps import apps
 
 from silk.utils.bounded_cache import BoundedCache
 from silk.utils.n_plus_one import detect_n_plus_one
@@ -37,7 +40,8 @@ _STDLIB_DIRS = _stdlib_dirs()
 
 
 def is_app_file(path):
-    if 'site-packages' in path or path.startswith(_SILK_DIR) or path.startswith(_STDLIB_DIRS):
+    # Frozen modules and generated code, such as <frozen runpy> under `python -m gunicorn`.
+    if path.startswith('<') or 'site-packages' in path or path.startswith(_SILK_DIR) or path.startswith(_STDLIB_DIRS):
         return False
     lib_path = os.environ.get('VIRTUAL_ENV') or sys.prefix
     return not (lib_path and path.startswith(lib_path))
@@ -231,6 +235,22 @@ def _suggest_write_fix(verb, table, kind, count):
     }
 
 
+def _related_name(table, column):
+    """The name to prefetch rows of this table by, from the model's own foreign key, or '<model>_set'."""
+    for model in apps.get_models():
+        if model._meta.db_table == table:
+            for field in model._meta.concrete_fields:
+                if field.column == column and field.is_relation:
+                    return field.remote_field.get_accessor_name() or f'{_model_name(table)}_set'
+    return f'{_model_name(table)}_set'
+
+
+def _is_known_relation(name):
+    """Whether any model has a relation of this name. A serializer field can also read a property."""
+    return any(f.is_relation and name in (f.name, getattr(f, 'get_accessor_name', str)())
+               for model in apps.get_models() for f in model._meta.get_fields())
+
+
 def _suggest_relation_fix(relation, frame, sql, kind):
     """suggest_fix for a query a serializer or schema field runs: the relation is known by name."""
     path = relation['path']
@@ -255,7 +275,7 @@ def suggest_fix(queries, frame=None):
     write = _WRITE.match(queries[0].query)
     if write:
         return _suggest_write_fix(write.group(1).upper(), write.group(2), kind, count)
-    if frame and frame.get('relation'):
+    if frame and frame.get('relation') and all(map(_is_known_relation, frame['relation']['path'].split('__'))):
         return _suggest_relation_fix(frame['relation'], frame, queries[0].query, kind)
     if kind == 'dup':
         return {
@@ -282,11 +302,12 @@ def suggest_fix(queries, frame=None):
     rev = _REVERSE_FK.search(sql)
     if rev:
         model = _model_name(rev.group(1))
+        name = _related_name(rev.group(1), rev.group(2) + '_id')
         return {
             'kind': kind,
             'short': f'Load the {model} rows in one query',
             'text': f'Each {rev.group(2)} loads its {model} rows separately. Load them all in one extra query.',
-            'code': f"queryset = queryset.prefetch_related('{model}_set')  # or the related_name you set",
+            'code': f"queryset = queryset.prefetch_related('{name}')",
         }
     return {
         'kind': kind,
@@ -360,15 +381,23 @@ def _load_tracebacks(queries):
         missing[pk].traceback = traceback
 
 
+def _typical(queries):
+    """A query from the line that ran most of the group: the login's user lookup can share its shape."""
+    counts = Counter(getattr(q, 'code_location', '') for q in queries)
+    top = counts.most_common(1)[0][0]
+    return next(q for q in queries if getattr(q, 'code_location', '') == top)
+
+
 def request_insights(silk_request, queries, repeat_min=N1_MIN):
     """Everything the request overview shows, from the request and its queries."""
     result = detect_n_plus_one(queries, repeat_min)
     slowest = sorted(queries, key=lambda q: q.time_taken or 0, reverse=True)[:5]
-    _load_tracebacks([g.representative for g in result.groups] + slowest)
+    typical = [_typical(g.queries) for g in result.groups]
+    _load_tracebacks(typical + slowest)
     total_ms = silk_request.time_taken or 0
     groups = []
-    for g in result.groups:
-        frame = app_frame(g.representative.traceback)
+    for g, query in zip(result.groups, typical):
+        frame = app_frame(query.traceback)
         groups.append({
             'count': g.count,
             'total_ms': g.total_time_taken,
@@ -376,8 +405,8 @@ def request_insights(silk_request, queries, repeat_min=N1_MIN):
             'kind': repeat_kind(g.queries),
             'fix': suggest_fix(g.queries, frame),
             'frame': frame,
-            'sql': g.representative.display_query,
-            'query': g.representative,
+            'sql': query.display_query,
+            'query': query,
         })
     db_ms = sum(q.time_taken or 0 for q in queries)
     repeat_ms = sum(g['total_ms'] for g in groups)
