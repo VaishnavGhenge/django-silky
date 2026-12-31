@@ -66,3 +66,16 @@
 .silky-row b { display: block; font-size: 13.5px; font-weight: 600; }
 .silky-row small { color: var(--muted); font-size: 12px; }
 @media (max-width: 760px) { .silky-row { flex-wrap: wrap; } }
+
+// Loading (silky.js): the region that will change dims, and a bar runs along the top of the window.
+// Both wait 100 ms, so a fast answer does not flicker.
+#req-dynamic, #split, #sum-where, #cmp-rows, .req-panel {
+  &[aria-busy="true"]:not(:has(.rp-head--wait)) { opacity: .55; transition: opacity .15s .1s; }
+}
+.is-loading body::before {
+  content: ""; position: fixed; z-index: 70; top: 0; left: 0; right: 0; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--brand) 30% 70%, transparent) 0 0 / 40% 100% no-repeat var(--brand-soft);
+  animation: appear .1s .1s both, loadbar 1.1s .1s linear infinite;
+}
+@keyframes appear { from { opacity: 0; } }
+@keyframes loadbar { from { background-position: -66% 0; } to { background-position: 166% 0; } }

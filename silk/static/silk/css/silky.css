@@ -984,6 +984,29 @@ kbd {
   background: var(--row-hover);
 }
 
+.load-info {
+  flex: none;
+  margin-left: auto;
+  font: 11.5px var(--mono);
+  white-space: nowrap;
+  opacity: 0.7;
+  cursor: default;
+}
+
+:root:not([data-layout=top]) .load-info {
+  color: var(--muted);
+  opacity: 1;
+}
+
+:root:not([data-layout=top]) .load-info:not([hidden]) ~ .iconbtn {
+  margin-left: 0;
+}
+
+@media (max-width: 1100px) {
+  :root[data-layout=top] .load-info [data-load-size] {
+    display: none;
+  }
+}
 .iconbtn {
   display: grid;
   place-items: center;
@@ -1192,6 +1215,9 @@ kbd {
   }
   .page {
     padding: 12px 16px;
+  }
+  .load-info [data-load-size] {
+    display: none;
   }
 }
 .btn {
@@ -1451,6 +1477,37 @@ kbd {
 @media (max-width: 760px) {
   .silky-row {
     flex-wrap: wrap;
+  }
+}
+#req-dynamic[aria-busy=true]:not(:has(.rp-head--wait)), #split[aria-busy=true]:not(:has(.rp-head--wait)), #sum-where[aria-busy=true]:not(:has(.rp-head--wait)), #cmp-rows[aria-busy=true]:not(:has(.rp-head--wait)), .req-panel[aria-busy=true]:not(:has(.rp-head--wait)) {
+  opacity: 0.55;
+  transition: opacity 0.15s 0.1s;
+}
+
+.is-loading body::before {
+  content: "";
+  position: fixed;
+  z-index: 70;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--brand) 30% 70%, transparent) 0 0/40% 100% no-repeat var(--brand-soft);
+  animation: appear 0.1s 0.1s both, loadbar 1.1s 0.1s linear infinite;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes loadbar {
+  from {
+    background-position: -66% 0;
+  }
+  to {
+    background-position: 166% 0;
   }
 }
 .stats {
@@ -2167,11 +2224,6 @@ kbd {
   min-width: 0;
 }
 
-#req-dynamic.htmx-request {
-  opacity: 0.6;
-  transition: opacity 0.15s 0.1s;
-}
-
 @media (max-width: 1100px) {
   .c-db, .reqs td:nth-child(6) {
     display: none;
@@ -2331,10 +2383,6 @@ kbd {
   padding: 0;
 }
 
-.req-panel.htmx-request {
-  opacity: 0.6;
-}
-
 .rp-head {
   position: sticky;
   top: 0;
@@ -2342,6 +2390,10 @@ kbd {
   padding: 16px 16px 0;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
+}
+
+.rp-head--wait {
+  padding-bottom: 16px;
 }
 
 .rp-head .rd-head {
@@ -2911,11 +2963,6 @@ button.th-sort {
   min-width: 0;
 }
 
-#split.htmx-request {
-  opacity: 0.6;
-  transition: opacity 0.15s 0.1s;
-}
-
 .detail {
   position: sticky;
   top: 72px;
@@ -3424,10 +3471,6 @@ td.is-warn {
   min-width: 280px;
   max-height: 320px;
   overflow: auto;
-}
-
-#sum-where.htmx-request {
-  opacity: 0.6;
 }
 
 .chartcard__head {

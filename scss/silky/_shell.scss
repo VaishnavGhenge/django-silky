@@ -86,6 +86,12 @@
 :root:not([data-layout="top"]) .topbar .iconbtn { color: var(--text-2) !important; border-color: var(--border); background: var(--surface); margin-left: auto; }
 :root:not([data-layout="top"]) .topbar .iconbtn:hover { background: var(--row-hover); }
 
+// The size and time of the last load (silky.js).
+.load-info { flex: none; margin-left: auto; font: 11.5px var(--mono); white-space: nowrap; opacity: .7; cursor: default; }
+:root:not([data-layout="top"]) .load-info { color: var(--muted); opacity: 1; }
+:root:not([data-layout="top"]) .load-info:not([hidden]) ~ .iconbtn { margin-left: 0; }
+@media (max-width: 1100px) { :root[data-layout="top"] .load-info [data-load-size] { display: none; } }
+
 .iconbtn {
   display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; cursor: pointer;
   background: transparent; border: 1px solid rgba(255, 255, 255, .14); color: var(--nav-text) !important;
@@ -143,4 +149,5 @@
   :root[data-rail="1"] .side-item { justify-content: flex-start; padding: 0 10px; }
   .side-collapse { display: none; }
   .page { padding: 12px 16px; }
+  .load-info [data-load-size] { display: none; }
 }

@@ -280,7 +280,7 @@ def _add_stats(stats, packed):
 
 def pattern_detail(pattern_hash, repeat_min=REPEAT_MIN):
     """Everything the pattern panel shows, or None if the pattern no longer exists."""
-    from silk.models import Request
+    from silk.models import BODY_FIELDS, Request
     qs = _queries().filter(pattern_hash=pattern_hash)
     stats = qs.aggregate(calls=Count('id'), total=Sum('time_taken'), avg=Avg('time_taken'),
                          max=Max('time_taken'), requests=Count('request', distinct=True), sample=Min('id'))
@@ -292,7 +292,8 @@ def pattern_detail(pattern_hash, repeat_min=REPEAT_MIN):
     per_request = list(qs.values('request_id').annotate(n=Count('id')).order_by('-n', '-request_id')[:40])
     per_request += [{'request_id': pk, 'n': n} for pk, n in packed.per_request().items()]
     per_request = sorted(per_request, key=lambda r: (r['n'], str(r['request_id'])), reverse=True)[:40]
-    reqs = Request.objects.select_related('response').in_bulk([r['request_id'] for r in per_request if r['request_id']])
+    light = Request.objects.select_related('response').defer('pyprofile', *BODY_FIELDS)
+    reqs = light.in_bulk([r['request_id'] for r in per_request if r['request_id']])
     occurrences = [{'request': reqs[r['request_id']], 'n': r['n']} for r in per_request if r['request_id'] in reqs]
 
     located = Counter(dict(qs.exclude(code_location='').values_list('code_location').annotate(n=Count('id'))))

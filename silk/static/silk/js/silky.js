@@ -114,6 +114,52 @@
   document.addEventListener('DOMContentLoaded', function () { silky.linkEditors(); });
   document.addEventListener('htmx:afterSettle', function (e) { silky.linkEditors(e.target); });
 
+  // What a click is loading: the region that will change dims and a bar runs along the top of the window.
+  // htmx's own class goes on the clicked element, not on the target.
+  var loads = 0;
+  function loading(e, by) {
+    var target = e.detail.target;
+    loads = Math.max(0, loads + by);
+    document.documentElement.classList.toggle('is-loading', loads > 0);
+    if (!target) return;
+    if (by > 0) target.setAttribute('aria-busy', 'true');
+    else target.removeAttribute('aria-busy');
+  }
+  document.addEventListener('htmx:beforeSend', function (e) { loading(e, 1); });
+  document.addEventListener('htmx:afterRequest', function (e) { if (e.detail.xhr) loading(e, -1); });
+  // htmx keeps the page for the back button just before it swaps, while the region is still marked.
+  document.addEventListener('htmx:beforeHistorySave', function () {
+    document.querySelectorAll('[aria-busy]').forEach(function (el) { el.removeAttribute('aria-busy'); });
+  });
+
+  // How much the last load brought in and how long it took: the page, then each panel, list or body after it.
+  // The browser measures both. The size is what came over the network, so cached files count as nothing.
+  function duration(ms) { return ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + ' s'; }
+  function dataSize(bytes) {
+    if (bytes < 1000) return bytes + ' B';
+    return bytes < 1e6 ? Math.round(bytes / 1000) + ' KB' : (bytes / 1e6).toFixed(1) + ' MB';
+  }
+  function showLoad(what, bytes, ms, serverMs) {
+    document.querySelectorAll('[data-load-info]').forEach(function (el) {
+      el.querySelector('[data-load-size]').textContent = dataSize(bytes) + ' in ';
+      el.querySelector('[data-load-time]').textContent = duration(ms);
+      el.title = what + ': ' + dataSize(bytes) + ' in ' + duration(ms) + ', of which ' + duration(serverMs) + ' waiting for the server';
+      el.hidden = false;
+    });
+  }
+  function waited(entry) { return Math.max(0, entry.responseStart - entry.requestStart); }
+  window.addEventListener('load', function () {
+    var page = performance.getEntriesByType('navigation')[0];
+    if (!page) return;
+    var bytes = performance.getEntriesByType('resource').reduce(function (sum, r) { return sum + r.transferSize; }, page.transferSize);
+    showLoad('This page', bytes, page.loadEventStart, waited(page));
+    new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (r) {
+        if (r.initiatorType === 'xmlhttprequest' || r.initiatorType === 'fetch') showLoad('Last load', r.transferSize, r.duration, waited(r));
+      });
+    }).observe({ type: 'resource' });
+  });
+
   // Dropdown menus: <div class="menu"><button data-menu-toggle>…</button><div class="menu__list" hidden>…</div></div>
   function closeMenus(except) {
     document.querySelectorAll('.menu__list:not([hidden])').forEach(function (list) {

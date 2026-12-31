@@ -62,9 +62,61 @@
   function markOpen(id) {
     document.querySelectorAll('#req-dynamic tbody tr').forEach(function (tr) { tr.classList.toggle('is-open', tr.dataset.id === id); });
   }
+  function openPanel() {
+    panel().hidden = false;
+    split().classList.add('has-detail');
+  }
+  // Until the request arrives the panel shows what the row already knows about it.
+  function fillFromRow(tr, note) {
+    var head = document.createElement('div'), top = document.createElement('div'), body = document.createElement('div');
+    head.className = 'rp-head rp-head--wait';
+    top.className = 'rd-top';
+    tr.querySelectorAll('.badge, .status').forEach(function (b) { top.appendChild(b.cloneNode(true)); });
+    var close = document.createElement('button');
+    close.type = 'button'; close.className = 'd-close'; close.dataset.panelClose = '';
+    close.setAttribute('aria-label', 'Close');
+    close.innerHTML = '<svg class="silk-icon silk-icon--sm" aria-hidden="true"><use href="#i-x"></use></svg>';
+    top.appendChild(close);
+    var path = document.createElement('h1');
+    path.className = 'rd-path';
+    path.textContent = tr.querySelector('.row-link').textContent;
+    head.append(top, path);
+    body.className = 'rp-body muted';
+    body.setAttribute('role', 'status');
+    body.append(note);
+    panel().replaceChildren(head, body);
+    panel().scrollTop = 0;
+  }
+  document.addEventListener('htmx:beforeSend', function (e) {
+    if (e.detail.target !== panel()) return;
+    var tr = e.detail.elt.closest('tr');
+    if (!tr) return;
+    markOpen(tr.dataset.id);
+    if (panel().hidden || panel().querySelector('.rp-head--wait')) fillFromRow(tr, 'Loading…');
+    openPanel();
+  });
+  function loadFailed(e) {
+    if (e.detail.target !== panel()) return;
+    var tr = e.detail.elt.closest('tr'), note = document.createElement('span'), full = document.createElement('a');
+    if (!tr) return;
+    full.href = tr.querySelector('.row-link').href;
+    full.textContent = 'Open the full page';
+    note.append('Could not load this request. ', full);
+    fillFromRow(tr, note);
+  }
+  document.addEventListener('htmx:responseError', loadFailed);
+  document.addEventListener('htmx:sendError', loadFailed);
+  // The page htmx keeps for the back button shows the request that was open, not the one now loading.
+  document.addEventListener('htmx:beforeHistorySave', function () {
+    var p = panel(), rp = p && p.querySelector('.rp');
+    if (!p || p.hidden) return;
+    if (!rp) { p.hidden = true; p.replaceChildren(); split().classList.remove('has-detail'); }
+    markOpen(rp ? rp.dataset.requestId : null);
+  });
   function closePanel(push) {
     var p = panel();
     if (!p || p.hidden) return;
+    window.htmx.trigger(p, 'htmx:abort');   // a request still loading must not reopen it
     p.hidden = true;
     p.innerHTML = '';
     split().classList.remove('has-detail');
@@ -103,9 +155,8 @@
     showTab(panelTab);
     showSqlView(sqlView);
     if (window.hljs) p.querySelectorAll('pre code[class*="language-"]').forEach(function (c) { window.hljs.highlightElement(c); });
-    p.hidden = false;
     p.scrollTop = 0;
-    split().classList.add('has-detail');
+    openPanel();
     markOpen(rp ? rp.dataset.requestId : null);
     // Keep the keyboard cursor on the open row so j/k continue from it.
     cursor = rows().findIndex(function (tr) { return tr.classList.contains('is-open'); });

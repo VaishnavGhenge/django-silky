@@ -6,7 +6,7 @@ from django.utils.decorators import method_decorator
 from django.views.generic import View
 
 from silk.auth import login_possibly_required, permissions_possibly_required
-from silk.models import Request
+from silk.models import BODY_FIELDS, Request
 from silk.utils import compare, prefs
 
 FIELD_FORMAT = '%Y-%m-%dT%H:%M'   # what <input type="datetime-local"> sends
@@ -93,8 +93,9 @@ class CompareRequestsView(View):
     @method_decorator(login_possibly_required)
     @method_decorator(permissions_possibly_required)
     def get(self, request, a_id, b_id):
-        a = get_object_or_404(Request, pk=a_id)
-        b = get_object_or_404(Request, pk=b_id)
+        light = Request.objects.select_related('response').defer('pyprofile', *BODY_FIELDS)
+        a = get_object_or_404(light, pk=a_id)
+        b = get_object_or_404(light, pk=b_id)
         context = {'request': request, 'mode': 'requests', 'only_changes': request.GET.get('all') != '1',
                    'a_newer': a.start_time > b.start_time, 'b_newer': b.start_time > a.start_time,
                    **compare.compare_requests(a, b, prefs.thresholds(request)['n1_min'])}

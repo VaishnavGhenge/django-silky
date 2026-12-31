@@ -89,6 +89,34 @@ def pretty_json(content):
         return ''
 
 
+def indent_json(content, limit=None, sort_keys=False):
+    """(text, cut): a JSON object or list indented for reading, or None when content is something else.
+
+    With a limit, at most that many characters. Indenting stops there, so the start of a
+    100 MB body costs one parse and no more.
+    """
+    try:
+        value = json.loads(content)
+        if not isinstance(value, (dict, list)):
+            return None
+        if limit is None:
+            return json.dumps(value, sort_keys=sort_keys, indent=4, ensure_ascii=False), False
+        parts, size = [], 0
+        for part in json.JSONEncoder(sort_keys=sort_keys, indent=4, ensure_ascii=False).iterencode(value):
+            parts.append(part)
+            size += len(part)
+            if size > limit:
+                break
+    except (TypeError, ValueError, RecursionError):
+        return None
+    return ''.join(parts)[:limit], size > limit
+
+
+def readable(text, limit=None):
+    """(text, cut) of a body as the pages show it: JSON indented, any other text as it is."""
+    return indent_json(text, limit) or (text[:limit], limit is not None and len(text) > limit)
+
+
 class CompressedTextAttribute(DeferredAttribute):
     """Resolves a Twin when the attribute is read, so formatting a body costs nothing while recording."""
 
